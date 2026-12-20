@@ -933,7 +933,7 @@ function vJenis() {
     }).join('') + '</div>';
   $('page').querySelectorAll('[data-e]').forEach(function (b) { b.onclick = function () { borangJenis(jenisById(b.dataset.e)); }; });
   $('page').querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () {
-    b.disabled = true; run('deleteJenis', S.token, b.dataset.x).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(vJenis); toast('Jenis audit dinyahaktifkan.'); });
+    b.disabled = true; run('deleteJenis', S.token, b.dataset.x).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(function () { pergi('jenis'); }); toast('Jenis audit dinyahaktifkan.'); });
   }; });
 }
 function borangJenis(t) {
@@ -949,7 +949,7 @@ function borangJenis(t) {
     var d = { id: t.id, deduction: $('jDed').checked }; $('modalBox').querySelectorAll('[data-j]').forEach(function (e) { d[e.dataset.j] = e.value; });
     if (t.id) d.kod = t.kod;
     var b = this; b.disabled = true;
-    run('saveJenis', S.token, d).then(function (r) { b.disabled = false; if (!r.ok) { $('jErr').textContent = r.message; return; } closeModal(); toast('Jenis audit disimpan.'); segar().then(vJenis); });
+    run('saveJenis', S.token, d).then(function (r) { b.disabled = false; if (!r.ok) { $('jErr').textContent = r.message; return; } closeModal(); toast('Jenis audit disimpan.'); segar().then(function () { pergi('jenis'); }); });
   };
 }
 
@@ -972,11 +972,11 @@ function vTetapan() {
     var file = this.files[0], k = this.dataset.u; this.value = ''; if (!file) return;
     busy(true, 'Memuat naik...');
     sediaTetapanGambar(file).then(function (d) { return run('uploadTetapanGambar', S.token, k, d); }).then(function (r) {
-      busy(false); if (!r.ok) { toast(r.message, false); return; } toast('Dimuat naik.'); segar().then(vTetapan);
+      busy(false); if (!r.ok) { toast(r.message, false); return; } toast('Dimuat naik.'); segar().then(function () { pergi('tetapan'); });
     }).catch(function (e) { busy(false); toast(e.message || String(e), false); });
   }; });
   $('page').querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () {
-    b.disabled = true; run('uploadTetapanGambar', S.token, b.dataset.r, null).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(vTetapan); });
+    b.disabled = true; run('uploadTetapanGambar', S.token, b.dataset.r, null).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(function () { pergi('tetapan'); }); });
   }; });
   $('tOk').onclick = function () {
     var b = this; b.disabled = true;
@@ -1008,7 +1008,7 @@ function padamPenggunaUI(u) {
   $('xOk').onclick = function () {
     var b = this; b.disabled = true;
     run('padamPengguna', S.token, u.emel).then(function (r) {
-      if (!r.ok) { b.disabled = false; $('xErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(vPengguna);
+      if (!r.ok) { b.disabled = false; $('xErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(function () { pergi('pengguna'); });
     });
   };
 }
@@ -1024,7 +1024,7 @@ function borangPengguna(u) {
   $('uOk').onclick = function () {
     var b = this; b.disabled = true;
     run('savePengguna', S.token, { emel: u.emel || $('uE').value, nama: $('uN').value.trim(), jawatan: $('uJ').value.trim(), peranan: $('uP').value, aktif: $('uA').checked }).then(function (r) {
-      b.disabled = false; if (!r.ok) { $('uErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(vPengguna);
+      b.disabled = false; if (!r.ok) { $('uErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(function () { pergi('pengguna'); });
     });
   };
 }
