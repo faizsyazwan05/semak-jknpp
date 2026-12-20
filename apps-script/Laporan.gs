@@ -320,7 +320,8 @@ function janaLaporan(token, auditId) {
       var te = b.appendTable([['PERKHIDMATAN: ' + g.nama.toUpperCase()]]);
       te.setBorderWidth(0.75).setBorderColor('#000000');
       var ce = te.getRow(0).getCell(0);
-      ce.setWidth(W[0] + W[1] + W[2]).setBackgroundColor(WARNA_JUMLAH).setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(5);
+      te.setColumnWidth(0, W[0] + W[1] + W[2]);
+      ce.setBackgroundColor(WARNA_JUMLAH).setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(5);
       ce.editAsText().setFontFamily('Arial').setFontSize(9.5).setBold(true);
       var sela = b.appendParagraph(''); sela.setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(0.5); sela.editAsText().setFontSize(1);
       var rows = [['KAWASAN / SKOP / ISU', 'PEMERHATIAN & KOMEN', 'GAMBAR (JIKA ADA)']];
