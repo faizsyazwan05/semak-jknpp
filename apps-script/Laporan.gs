@@ -717,3 +717,109 @@ function janaSlaid(token, auditId, jenis, mula) {
     return { ok: true, id: id, selesai: siap, seterusnya: i, jumlah: P.length, url: b + '/edit', pptx: b + '/export/pptx', pdf: b + '/export/pdf' };
   } catch (e) { return _err_(e); }
 }
+
+/* ======================= BORANG PSK 9.1 (NCR) ======================= */
+
+// Singkatan fasiliti untuk no. laporan, cth. "Klinik Kesihatan Bukit Bendera" -> "KKBB".
+function _singkatan_(n) {
+  return String(n || '').split(/[\s\-\/]+/).filter(function (w) { return w && !/^(dan|di|&)$/i.test(w); })
+    .map(function (w) { return /^[A-Z0-9]{2,5}$/.test(w) ? w : w.charAt(0).toUpperCase(); }).join('') || 'FAS';
+}
+function _tanda_(ya) { return ya ? '☑' : '☐'; }
+// Satu Borang PSK 9.1 (Versi 3.0) bagi setiap NCR, diisi automatik daripada data audit.
+function _ncrHalaman_(b, X, f, bil, oleh) {
+  var a = X.a, t = X.t, AL = DocumentApp.HorizontalAlignment, W = 515;
+  var thn = (_pd_(a.tarikhMula) || new Date()).getFullYear();
+  var noLap = 'NCR/' + _singkatan_(a.fasiliti) + '/' + thn + '/' + ('00' + bil).slice(-3);
+  var sv = String(f.perkhidmatan || '').toUpperCase(), fems = /FEMS/.test(sv), cls = /CLS/.test(sv);
+  var masa = f.createdAt ? Utilities.formatDate(new Date(f.createdAt), 'Asia/Kuala_Lumpur', 'h:mm a') : '';
+  var tarikhMasa = _fdp_(a.tarikhMula) + (masa ? ', ' + masa : '');
+  var gb = X.gb[f.id] || [];
+
+  var kep = _jadual_(b, [['SEKTOR OPERASI KLINIK\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nKEMENTERIAN KESIHATAN MALAYSIA', 'Versi : 3.0\nNo. Dokumen : PSK/9.1\nTarikh Kuatkuasa : September 2022']], { w: [340, 175] });
+  kep.getRow(0).getCell(0).editAsText().setBold(true).setFontSize(9.5);
+  kep.getRow(0).getCell(1).editAsText().setFontSize(8.5);
+  _p_(b, 'NON CONFORMANCE REPORT (NCR)', { b: true, sz: 13, al: AL.CENTER, after: 2 });
+  _p_(b, 'REPORT NO : ' + noLap, { b: true, sz: 10, al: AL.CENTER, after: 6 });
+
+  var butiran = f.penemuan + (f.implikasi ? '\n\nImplikasi: ' + f.implikasi : '') + (f.cadangan ? '\n\nTindakan dikehendaki: ' + f.cadangan : '');
+  var tb = _jadual_(b, [
+    [[['Projek : ', 'PERKHIDMATAN SOKONGAN KLINIK (PSK) KEMENTERIAN KESIHATAN MALAYSIA DI NEGERI PULAU PINANG']]],
+    [[['Kod Servis : ', _tanda_(fems) + ' FEMS     ' + _tanda_(cls) + ' CLS     ' + _tanda_(!fems && !cls) + ' LAIN-LAIN' + (!fems && !cls && f.perkhidmatan ? ' (' + f.perkhidmatan + ')' : '')]]],
+    [[['Rujukan (Dokumen Kontrak/Work Request/TRPI/POG/SOP) : ', t.kontrak || '']]],
+    [[['Klinik : ', a.fasiliti]]],
+    [[['Kontraktor : ', t.syarikat || '']]],
+    [[['Kawasan/Unit : ', f.lokasi || '-']]],
+    [[['Gambar : ', _tanda_(gb.length > 0) + ' Ya     ' + _tanda_(!gb.length) + ' Tidak']]],
+    [[['Butiran Ketidakpatuhan (Non Conformance Report, NCR):\n', butiran]]]
+  ], { w: [W] });
+  if (gb.length) {
+    var sel = tb.getRow(7).getCell(0), pg = sel.appendParagraph('');
+    pg.setAlignment(AL.CENTER).setSpacingAfter(4);
+    gb.slice(0, 2).forEach(function (fid, k) {
+      try {
+        if (k) pg.appendText('  ');
+        var im = pg.appendInlineImage(DriveApp.getFileById(fid).getBlob()), w = im.getWidth(), h = im.getHeight();
+        var z = Math.min((gb.length > 1 ? 235 : 330) / w, 150 / h, 1);
+        im.setWidth(Math.round(w * z)).setHeight(Math.round(h * z));
+      } catch (e) {}
+    });
+  }
+
+  _p_(b, 'Disediakan Oleh (JKN/PKD/YM/LO):', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'],
+    ['', oleh.nama || f.auditor || '', oleh.jawatan || '', tarikhMasa]], { hdr: 1, w: [110, 150, 140, 115] });
+
+  _p_(b, 'Rekod Serahan Salinan:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['Penerima', 'Faks', 'Emel', 'Tangan'],
+    ['Kontraktor', '☐', '☐', '☐'], ['Pegawai Liaison (Klinik)', '☐', '☐', '☐'], ['Pejabat Kesihatan Daerah', '☐', '☐', '☐'], ['Jabatan Kesihatan Negeri', '☐', '☐', '☐']],
+    { hdr: 1, w: [235, 93, 93, 94], tengah: [1, 2, 3] });
+
+  _p_(b, 'Pengesahan Penerimaan Oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'], ['\n\n', '', '', '']], { hdr: 1, w: [110, 150, 140, 115] });
+
+  _p_(b, 'Nota: *tanda / yang berkenaan. Borang ini digunakan oleh JKN/PKD/YM/LO. Kontraktor hendaklah mengambil tindakan pembetulan dalam tempoh yang ditetapkan; kegagalan berbuat demikian boleh menyebabkan potongan bayaran mengikut peruntukan kontrak.', { sz: 8, after: 6 });
+
+  _jadual_(b, [[[['Tempoh : ', X.tempoh + ' hari (Tempoh dari tarikh diperiksa)']], [['Tarikh NCR ditutup : ', _fdp_(X.sasaran) + ' (Tarikh yang dipersetujui)']]]], { w: [257, 258] });
+
+  _p_(b, 'Tindakan Pembetulan oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['\n\n\n\n']], { w: [W] });
+  _p_(b, 'Disediakan Oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['Tandatangan', 'Nama', 'Jawatan', 'Tarikh'], ['\n\n', '', '', '']], { hdr: 1, w: [128, 129, 129, 129] });
+
+  _p_(b, 'Ulasan Tindakan Pembetulan oleh Klinik/PKD/JKN:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['\n\n\n']], { w: [W] });
+  _p_(b, 'Disahkan Oleh Klinik/PKD/JKN:', { b: true, sz: 9.5, after: 2 });
+  _jadual_(b, [['Tandatangan', 'Nama', 'Jawatan', 'Tarikh'], ['\n\n', '', '', '']], { hdr: 1, w: [128, 129, 129, 129] });
+
+  _jadual_(b, [['Status NCR (jika tidak ditutup dalam tempoh)', 'Ya / Tidak', 'Tarikh NCR ditutup (dipersetujui)', 'Tarikh Tutup NCR Sebenar', 'Penalti (RM)', 'T/tgn dan Cop Pengeluar NCR', 'T/tgn Terima dan Cop oleh Kontraktor'],
+    ['NCR Pertama ditutup', '', _fdp_(X.sasaran), '', '', '', ''], ['NCR Kedua ditutup', '', '', '', '', '', ''], ['NCR Ketiga ditutup', '', '', '', '', '', '']],
+    { hdr: 1, w: [95, 50, 75, 70, 55, 85, 85], tengah: [1, 2, 3, 4] });
+  return noLap;
+}
+// Jana Borang PSK 9.1 bagi setiap NCR dalam audit (satu dokumen, satu borang setiap halaman).
+function janaBorangNcr(token, auditId) {
+  try {
+    var u = _session_(token);
+    var row = _cariBaris_(TAB.audit, auditId); if (!row) return { ok: false, message: 'Audit tidak dijumpai.' };
+    var a = _auditObj_(_rows_(TAB.audit).filter(function (r) { return r._row === row; })[0]);
+    var t = _jenis_(a.jenis);
+    if (!/PSK/i.test(t.kod)) return { ok: false, message: 'Borang PSK 9.1 hanya untuk audit PSK.' };
+    var F = _penemuanAudit_(auditId), M = _model_(a, F, t);
+    var ncr = M.all.filter(function (f) { return _isNcr_(f.kategori); });
+    if (!ncr.length) return { ok: false, message: 'Tiada penemuan NCR dalam audit ini.' };
+    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), cache = {};
+    var doc = _docBaru_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti);
+    var b = doc.getBody(); _gaya_(b); b.setMarginTop(30).setMarginBottom(30).setMarginLeft(40).setMarginRight(40);
+    ncr.forEach(function (f, i) {
+      var em = f.emel || u.emel;
+      if (!cache[em]) cache[em] = _findUser_(em) || { nama: f.auditor };
+      if (i > 0) b.appendPageBreak();
+      _ncrHalaman_(b, X, f, i + 1, cache[em]);
+    });
+    var p0 = b.getChild(0); if (p0.getType() === DocumentApp.ElementType.PARAGRAPH && !p0.asParagraph().getText() && b.getNumChildren() > 1) p0.removeFromParent();
+    doc.saveAndClose();
+    _log_(u.emel, auditId, 'Jana Borang PSK 9.1', ncr.length + ' NCR');
+    return { ok: true, id: doc.getId(), url: doc.getUrl(), jumlah: ncr.length };
+  } catch (e) { return { ok: false, message: String(e.message || e) }; }
+}

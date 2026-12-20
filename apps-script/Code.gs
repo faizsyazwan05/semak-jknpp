@@ -26,7 +26,7 @@ var TAB = {
   audit: 'Audit', penemuan: 'Penemuan', gambar: 'Gambar', jenis: 'Jenis_Audit',
   pustaka: 'Pustaka_Penemuan', pengguna: 'Senarai_Pengguna', tetapan: 'Tetapan', log: 'Log'
 };
-var AUDIT_COLS = ['ID', 'Jenis', 'Tajuk', 'Fasiliti', 'Daerah', 'Tarikh Mula', 'Tarikh Akhir', 'Skop', 'Status', 'Pasukan', 'Syor', 'Surat (JSON)', 'Dicipta Oleh', 'Dicipta', 'Dikemaskini', 'Folder ID', 'Laporan Doc ID', 'Surat Doc ID', 'Fasa (JSON)', 'Slaid ID', 'Borang ID'];
+var AUDIT_COLS = ['ID', 'Jenis', 'Tajuk', 'Fasiliti', 'Daerah', 'Tarikh Mula', 'Tarikh Akhir', 'Skop', 'Status', 'Pasukan', 'Syor', 'Surat (JSON)', 'Dicipta Oleh', 'Dicipta', 'Dikemaskini', 'Folder ID', 'Laporan Doc ID', 'Surat Doc ID', 'Fasa (JSON)', 'Slaid ID', 'Borang ID', 'NCR Doc ID'];
 var PEN_COLS = ['ID', 'Audit ID', 'Perkhidmatan', 'Lokasi', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Keutamaan', 'Status Tindakan', 'Pemeriksa', 'Emel', 'Dicipta (ms)', 'Dikemaskini', 'Rekod', 'Tarikh Siap'];
 var GAMBAR_COLS = ['ID', 'Penemuan ID', 'Audit ID', 'File ID', 'Lakaran', 'Emel', 'Masa', 'Rekod'];
 var JENIS_COLS = ['ID', 'Kod', 'Nama', 'Perkhidmatan', 'Kategori', 'Deduction', 'Syarikat', 'Alamat', 'UP', 'Kontrak', 'Wakil', 'SK', 'Aktif'];
@@ -318,7 +318,7 @@ function _auditObj_(r) {
     tarikhMula: _s_(r['Tarikh Mula']), tarikhAkhir: _s_(r['Tarikh Akhir']), skop: _s_(r.Skop).split(',').map(function (s) { return s.trim(); }).filter(String),
     status: _s_(r.Status) || 'Aktif', pasukan: _s_(r.Pasukan), syor: _s_(r.Syor), surat: surat, olehEmel: _s_(r['Dicipta Oleh']),
     dicipta: _s_(r.Dicipta), dikemaskini: _s_(r.Dikemaskini), folderId: _s_(r['Folder ID']), laporanDocId: _s_(r['Laporan Doc ID']), suratDocId: _s_(r['Surat Doc ID']),
-    fasa: fasa, slaidId: _s_(r['Slaid ID']), borangId: _s_(r['Borang ID']) };
+    fasa: fasa, slaidId: _s_(r['Slaid ID']), borangId: _s_(r['Borang ID']), ncrDocId: _s_(r['NCR Doc ID']) };
 }
 function _penObj_(r) {
   return { id: _s_(r.ID), auditId: _s_(r['Audit ID']), perkhidmatan: _s_(r.Perkhidmatan), lokasi: _s_(r.Lokasi), kategori: _s_(r.Kategori),
@@ -744,12 +744,12 @@ function janaKataLaluan(token, emel) {
 // Tambah lajur baharu pada Sheet sedia ada (sekali sahaja).
 function _skema_() {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('SKEMA') === '3') return;
+  if (p.getProperty('SKEMA') === '4') return;
   [[TAB.audit, AUDIT_COLS], [TAB.penemuan, PEN_COLS], [TAB.pengguna, USER_COLS]].forEach(function (x) {
     var sh = _tab_(x[0]), n = sh.getLastColumn();
     if (n < x[1].length) sh.getRange(1, n + 1, 1, x[1].length - n).setValues([x[1].slice(n)]).setFontWeight('bold').setBackground('#0B3B3C').setFontColor('#ffffff');
   });
-  p.setProperty('SKEMA', '3');
+  p.setProperty('SKEMA', '4');
 }
 function _hariIni_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 function _tambahHari_(s, n) {
@@ -837,6 +837,12 @@ function hantarEmel(token, auditId, d) {
     if (L.surat) { if (!a.suratDocId) return { ok: false, message: 'Surat belum dijana.' }; lamp.push(pdf(a.suratDocId, 'Surat Laporan Pemeriksaan Teknikal ' + nm)); }
     if (L.laporan) { if (!a.laporanDocId) return { ok: false, message: 'Laporan belum dijana.' }; lamp.push(pdf(a.laporanDocId, 'Laporan Audit Teknikal ' + nm)); }
     if (L.borang) { if (!a.borangId) return { ok: false, message: 'Borang maklum balas belum dijana.' }; lamp.push(_eksportPptx_(a.borangId).setName('Borang Maklum Balas Penutupan Penemuan ' + nm + '.pptx')); }
+    if (L.ncr) {
+      if (!a.ncrDocId) return { ok: false, message: 'Borang PSK 9.1 belum dijana.' };
+      lamp.push(pdf(a.ncrDocId, 'Borang PSK 9.1 NCR ' + a.fasiliti));
+      var rw = UrlFetchApp.fetch('https://docs.google.com/document/d/' + a.ncrDocId + '/export?format=docx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+      if (rw.getResponseCode() === 200) lamp.push(rw.getBlob().setName('Borang PSK 9.1 NCR ' + a.fasiliti + '.docx'));
+    }
     if (L.slaid) { if (!a.slaidId) return { ok: false, message: 'Pembentangan belum dijana.' }; lamp.push(pdf(a.slaidId, 'Pembentangan Audit Teknikal ' + nm)); }
     var saiz = lamp.reduce(function (s, b) { return s + b.getBytes().length; }, 0);
     if (saiz > 24 * 1024 * 1024) return { ok: false, message: 'Jumlah lampiran ' + Math.round(saiz / 1048576) + ' MB melebihi had emel 24 MB. Buang satu lampiran (contohnya pembentangan) dan cuba lagi.' };

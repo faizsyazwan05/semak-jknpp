@@ -857,8 +857,10 @@ function tLaporan() {
     '<div id="lapOut">' + pautanOut(a.laporanDocId) + '</div></div></div>' +
     '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Pembentangan</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Slaid mengikut format pembentangan audit: muka depan, ringkasan, pembahagi perkhidmatan, satu slaid bagi setiap penemuan bersama gambar, keutamaan tinggi dan syor.</p>' +
     (bolehTulis() ? '<button class="btn p" id="janaSl"' + (R.penemuan.length ? '' : ' disabled') + '>Jana pembentangan</button>' : '') + '<div>' + pautanSlaid(a.slaidId) + '</div></div></div>' +
+    (t.kod === 'PSK' ? '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang PSK 9.1 (NCR)</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang rasmi Non Conformance Report (Versi 3.0) bagi setiap NCR, diisi automatik: no. laporan, kod servis, klinik, kontraktor, kawasan, butiran dan gambar, pegawai yang menyediakan, tempoh dan tarikh tutup. Bahagian kontraktor dan pengesahan dibiarkan kosong untuk diisi.</p>' +
+      (bolehTulis() ? '<button class="btn p" id="janaNcr"' + (c.ncr ? '' : ' disabled') + '>Jana Borang PSK 9.1</button>' + (c.ncr ? '' : ' <span class="mut small">Tiada NCR</span>') : '') + '<div id="ncrOut">' + pautanOut(a.ncrDocId) + '</div></div></div>' :
     '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang maklum balas kontraktor</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang untuk syarikat mengisi tindakan, tarikh siap dan gambar selepas pembaikan: muka depan dengan arahan, jadual pemantauan status, dan satu halaman bagi setiap penemuan. Tarikh sasaran diambil daripada tab Pemakluman & penutupan.</p>' +
-    (bolehTulis() ? '<button class="btn p" id="janaBr"' + (R.penemuan.length ? '' : ' disabled') + '>Jana borang maklum balas</button>' : '') + '<div>' + pautanSlaid(a.borangId) + '</div></div></div>' +
+    (bolehTulis() ? '<button class="btn p" id="janaBr"' + (R.penemuan.length ? '' : ' disabled') + '>Jana borang maklum balas</button>' : '') + '<div>' + pautanSlaid(a.borangId) + '</div></div></div>') +
     '<div class="card"><div class="hd"><h3>Kesimpulan dan syor</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Satu syor setiap baris. Biarkan kosong untuk guna syor automatik.</p><textarea class="in" id="syor" rows="7"' + (bolehTulis() ? '' : ' disabled') + '>' + esc(a.syor) + '</textarea>' +
     (bolehTulis() ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="syorOk">Simpan syor</button><button class="btn sm g" id="syorAuto">Isi dengan syor automatik</button></div>' : '') + '</div></div></div>';
   // pratonton analisa
@@ -888,6 +890,13 @@ function tLaporan() {
   };
   if ($('janaSl')) $('janaSl').onclick = function () { janaDek('slaid'); };
   if ($('janaBr')) $('janaBr').onclick = function () { janaDek('borang'); };
+  if ($('janaNcr')) $('janaNcr').onclick = function () {
+    busy(true, 'Menjana Borang PSK 9.1 bagi setiap NCR...');
+    run('janaBorangNcr', S.token, a.id).then(function (r) {
+      busy(false); if (!r.ok) { toast(r.message, false); return; }
+      a.ncrDocId = r.id; $('ncrOut').innerHTML = pautanOut(r.id, true); toast(r.jumlah + ' borang NCR dijana.');
+    });
+  };
   $('csvB').onclick = function () {
     run('eksportCsv', S.token, a.id).then(function (r) {
       if (!r.ok) { toast(r.message, false); return; }
@@ -989,7 +998,7 @@ function lukisKertas() {
 
 /* ---------------- Tab: Pemakluman & penutupan ---------------- */
 function tTutup() {
-  var R = S.audit, a = R.audit, r = ringkasDari(R), F = fasaAudit(a, r), tulis = bolehTulis();
+  var R = S.audit, a = R.audit, r = ringkasDari(R), F = fasaAudit(a, r), tulis = bolehTulis(), psk = (jenisById(a.jenis) || {}).kod === 'PSK';
   var ket = ['Ditanda selesai secara automatik apabila penemuan direkodkan dan tarikh audit telah berlalu.', 'Ditanda selesai secara automatik apabila laporan audit dijana.', 'Ditanda selesai secara automatik apabila surat dan laporan diemel kepada syarikat.', 'Ditanda selesai secara automatik apabila semua penemuan ditanda selesai.'];
   var h = '<div class="stack"><div class="card"><div class="hd"><h3>Tracker fasa</h3><div class="sp"></div>' + lencanaTutup(F) + '</div><div class="bd">' + lukisFasa(F) +
     '<div class="fasaEd" style="margin-top:16px">' + FASA.map(function (x, i) {
@@ -1002,7 +1011,7 @@ function tTutup() {
     '<p class="small" style="margin:0 0 10px">Status penemuan: <b>' + r.selesai + '</b> daripada <b>' + r.jum + '</b> ditutup' + (r.ncrBuka ? ', <b style="color:var(--ncr)">' + r.ncrBuka + ' NCR</b> masih terbuka' : '') + '. Tanda penemuan selesai dalam tab Penemuan.</p>' +
     (tulis ? '<button class="btn" id="fSimpan">Simpan tempoh & tarikh</button>' : '') + '</div></div></div>';
   h += '<div class="stack"><div class="card"><div class="hd"><h3>Pemakluman rasmi kepada syarikat</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Hantar surat, laporan dan borang maklum balas kepada wakil syarikat terus dari SEMAK. Fasa pemakluman ditanda selesai dan tarikh tutup dikira secara automatik selepas emel dihantar.</p>' +
-    '<div class="small" style="margin-bottom:10px">' + [['Surat', a.suratDocId], ['Laporan', a.laporanDocId], ['Borang maklum balas', a.borangId], ['Pembentangan', a.slaidId]].map(function (x) { return '<div>' + (x[1] ? '<span style="color:var(--good)">\u2713</span> ' : '<span style="color:var(--mut2)">\u25cb</span> ') + esc(x[0]) + (x[1] ? ' sedia' : ' belum dijana') + '</div>'; }).join('') + '</div>' +
+    '<div class="small" style="margin-bottom:10px">' + [['Surat', a.suratDocId], ['Laporan', a.laporanDocId]].concat(psk ? [['Borang PSK 9.1 (NCR)', a.ncrDocId]] : [['Borang maklum balas', a.borangId]]).concat([['Pembentangan', a.slaidId]]).map(function (x) { return '<div>' + (x[1] ? '<span style="color:var(--good)">\u2713</span> ' : '<span style="color:var(--mut2)">\u25cb</span> ') + esc(x[0]) + (x[1] ? ' sedia' : ' belum dijana') + '</div>'; }).join('') + '</div>' +
     (tulis ? '<button class="btn p" id="fEmel">Emel kepada syarikat</button>' : '') + '</div></div>' +
     '<div class="card"><div class="hd"><h3>Sejarah emel</h3></div><div class="bd">' + (F.emel.length ? F.emel.slice().reverse().map(function (e) { return '<div style="padding:8px 0;border-bottom:1px solid var(--line2)"><div class="small"><b>' + esc(e.masa) + '</b> oleh ' + esc(e.oleh) + '</div><div class="small">Kepada: ' + esc((e.ke || []).join(', ')) + (e.cc && e.cc.length ? '<br>s.k.: ' + esc(e.cc.join(', ')) : '') + '</div><div class="small mut">' + esc(e.subjek) + ' \u00b7 ' + esc((e.lampiran || []).join(', ')) + '</div></div>'; }).join('') : '<div class="mut small">Belum ada emel dihantar.</div>') + '</div></div></div></div></div>';
   $('tabBody').innerHTML = h;
@@ -1018,19 +1027,19 @@ function tTutup() {
 }
 function isiEmel(lamp) {
   var R = S.audit, a = R.audit, D = R.surat, c = R.model.c, t = jenisById(a.jenis) || { nama: a.jenis }, F = fasaAudit(a, ringkasDari(R));
-  var tt = F.tarikhTutup || tambahHari(today(), F.tempoh), nm = { surat: 'surat', laporan: 'laporan audit', borang: 'Borang Maklum Balas Penutupan Penemuan', slaid: 'slaid pembentangan' };
+  var tt = F.tarikhTutup || tambahHari(today(), F.tempoh), nm = { surat: 'surat', laporan: 'laporan audit', borang: 'Borang Maklum Balas Penutupan Penemuan', ncr: 'Borang PSK 9.1 (NCR)', slaid: 'slaid pembentangan' };
   var L = Object.keys(nm).filter(function (k) { return lamp[k]; }).map(function (k) { return nm[k]; });
   var senarai = L.length > 1 ? L.slice(0, -1).join(', ') + ' dan ' + L[L.length - 1] : (L[0] || 'dokumen berkaitan');
   var pecah = [c.ncr + ' ketidakpatuhan (NCR)'].concat(c.teg ? [c.teg + ' teguran'] : []).concat(c.pem ? [c.pem + ' pemerhatian'] : []);
   return 'Tuan/Puan,\n\n' + D.tajuk + '\n\nDengan segala hormatnya saya merujuk perkara di atas.\n\n' +
     '2.  Bersama-sama ini dikemukakan ' + senarai + ' berhubung lawatan pemeriksaan teknikal ' + t.nama + ' yang telah diadakan pada ' + R.model.tarikh + ' di ' + a.fasiliti + ' untuk perhatian dan tindakan pihak tuan.\n\n' +
-    '3.  Hasil pemeriksaan mendapati sebanyak ' + c.jum + ' penemuan yang terdiri daripada ' + (pecah.length > 1 ? pecah.slice(0, -1).join(', ') + ' dan ' + pecah[pecah.length - 1] : pecah[0]) + '. Pihak tuan adalah dimohon untuk melaksanakan tindakan penambahbaikan dengan kadar segera dan mengemukakan maklum balas yang lengkap' + (lamp.borang ? ' menggunakan Borang Maklum Balas Penutupan Penemuan yang dilampirkan' : '') + ' dalam tempoh ' + F.tempoh + ' hari, iaitu selewat-lewatnya pada ' + fd(tt) + '.\n\n' +
+    '3.  Hasil pemeriksaan mendapati sebanyak ' + c.jum + ' penemuan yang terdiri daripada ' + (pecah.length > 1 ? pecah.slice(0, -1).join(', ') + ' dan ' + pecah[pecah.length - 1] : pecah[0]) + '. Pihak tuan adalah dimohon untuk melaksanakan tindakan penambahbaikan dengan kadar segera dan mengemukakan maklum balas yang lengkap' + (lamp.borang ? ' menggunakan Borang Maklum Balas Penutupan Penemuan yang dilampirkan' : lamp.ncr ? ' dengan melengkapkan bahagian Tindakan Pembetulan oleh Kontraktor dalam Borang PSK 9.1 (NCR) yang dilampirkan' : '') + ' dalam tempoh ' + F.tempoh + ' hari, iaitu selewat-lewatnya pada ' + fd(tt) + '.\n\n' +
     '4.  Sebarang pertanyaan berhubung perkara ini boleh dikemukakan kepada pihak kami dengan membalas emel ini.\n\nSekian, terima kasih.\n\n\u201cMALAYSIA MADANI\u201d\n\u201cBERKHIDMAT UNTUK NEGARA\u201d\n\nSaya yang menjalankan amanah,\n\n' +
     (S.user.nama || '') + (S.user.jawatan ? '\n' + S.user.jawatan : '') + '\nBahagian Perkhidmatan Kejuruteraan Negeri\nJabatan Kesihatan Negeri Pulau Pinang';
 }
 function borangEmel() {
-  var R = S.audit, a = R.audit, st = { ke: {}, cc: {}, ubah: false };
-  var lampL = [['surat', 'Surat (PDF)', a.suratDocId, true], ['laporan', 'Laporan audit (PDF)', a.laporanDocId, true], ['borang', 'Borang maklum balas (PowerPoint)', a.borangId, true], ['slaid', 'Pembentangan (PDF)', a.slaidId, false]];
+  var R = S.audit, a = R.audit, st = { ke: {}, cc: {}, ubah: false }, psk = (jenisById(a.jenis) || {}).kod === 'PSK';
+  var lampL = [['surat', 'Surat (PDF)', a.suratDocId, true], ['laporan', 'Laporan audit (PDF)', a.laporanDocId, true], (psk ? ['ncr', 'Borang PSK 9.1 NCR (PDF dan Word)', a.ncrDocId, true] : ['borang', 'Borang maklum balas (PowerPoint)', a.borangId, true]), ['slaid', 'Pembentangan (PDF)', a.slaidId, false]];
   var lamp = {}; lampL.forEach(function (x) { lamp[x[0]] = !!x[2] && x[3]; });
   function chips(jenis) {
     var L = S.kenalan.filter(function (k) { return k.jenis === jenis; });
