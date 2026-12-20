@@ -60,6 +60,8 @@ textarea.in{resize:vertical;min-height:74px}
 .lg-brand:after{content:'';position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(255,255,255,.04)}
 .lg-brand .crest{display:flex;align-items:center;gap:12px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#B9C7D6}
 .lg-brand h1{font-family:'IBM Plex Serif',Georgia,serif;font-size:64px;letter-spacing:.06em;margin:0}
+.lg-brand .org{font-size:12.5px;font-weight:700;letter-spacing:.12em;color:#D9A266;margin-top:10px;text-transform:uppercase}
+.brand .org{font-size:10px;font-weight:700;letter-spacing:.08em;color:#D9A266;text-transform:uppercase;margin-top:8px;line-height:1.4}
 .lg-brand .tag{font-size:18px;color:#D5DFEA;max-width:440px;margin-top:6px}
 .lg-brand .rule{width:56px;height:3px;background:var(--acc);margin:22px 0}
 .lg-brand ul{list-style:none;padding:0;margin:0;color:#B9C7D6;font-size:14px}
@@ -224,6 +226,7 @@ table.t tr.tot td{font-weight:600;background:#FAFBFC}
     <div class="crest">Kementerian Kesihatan Malaysia &middot; JKN Pulau Pinang</div>
     <div>
       <h1>SEMAK</h1>
+      <div class="org">Bahagian Perkhidmatan Kejuruteraan Negeri &middot; JKN Pulau Pinang</div>
       <div class="tag">Sistem Elektronik Maklumat Audit Kesihatan</div>
       <div class="rule"></div>
       <ul>
@@ -233,7 +236,7 @@ table.t tr.tot td{font-weight:600;background:#FAFBFC}
         <li>Menyokong Audit PSH, PSK dan jenis audit lain</li>
       </ul>
     </div>
-    <div class="small" style="color:#7F93A8">Bahagian Perkhidmatan Kejuruteraan, Jabatan Kesihatan Negeri Pulau Pinang</div>
+    <div class="small" style="color:#7F93A8">Bahagian Perkhidmatan Kejuruteraan Negeri, Jabatan Kesihatan Negeri Pulau Pinang</div>
   </div>
   <div class="lg-form">
     <div class="lg-card">
@@ -254,7 +257,7 @@ table.t tr.tot td{font-weight:600;background:#FAFBFC}
 <!-- ================= APLIKASI ================= -->
 <div id="app" class="hide">
   <aside class="side" id="side">
-    <div class="brand"><b>SEMAK</b><span>Sistem Elektronik Maklumat<br>Audit Kesihatan</span></div>
+    <div class="brand"><b>SEMAK</b><span>Sistem Elektronik Maklumat<br>Audit Kesihatan</span><div class="org">Bahagian Perkhidmatan Kejuruteraan Negeri<br>JKN Pulau Pinang</div></div>
     <nav class="nav" id="nav"></nav>
     <div class="me"><b id="meNama"></b><span id="meRole" class="small"></span>
       <div class="row"><button class="btn sm" id="pwBtn">Kata laluan</button><button class="btn sm" id="outBtn">Log keluar</button></div>
@@ -478,7 +481,7 @@ function topBtn(html, fn) { var w = document.createElement('span'); w.innerHTML 
    PAPAN PEMUKA
    ===================================================================== */
 function vUtama() {
-  tajuk('Papan pemuka');
+  tajuk('Papan pemuka', 'Bahagian Perkhidmatan Kejuruteraan Negeri \u00b7 Jabatan Kesihatan Negeri Pulau Pinang');
   if (bolehTulis()) topBtn('<button class="btn p">' + ic(IC.plus) + 'Audit baharu</button>', function () { borangAudit(); });
   var A = S.audits, tot = { a: A.length, aktif: 0, jum: 0, ncr: 0, teg: 0, good: 0, sel: 0 };
   A.forEach(function (a) { var r = a.ringkasan; if (a.status !== 'Selesai') tot.aktif++; tot.jum += r.jum; tot.ncr += r.ncr; tot.teg += r.teg; tot.good += r.good; tot.sel += r.selesai; });

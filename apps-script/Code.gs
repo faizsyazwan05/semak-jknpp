@@ -13,7 +13,7 @@
 
 var APP_NAME = 'SEMAK';
 var APP_PENUH = 'Sistem Elektronik Maklumat Audit Kesihatan';
-var ORG_NAME = 'Bahagian Perkhidmatan Kejuruteraan, JKN Pulau Pinang';
+var ORG_NAME = 'Bahagian Perkhidmatan Kejuruteraan Negeri, JKN Pulau Pinang';
 var LAUNCHER_URL = 'https://faizsyazwan05.github.io/semak-jknpp/';
 var SESSION_DAYS = 7;
 var SESI_VERSI = 1;
