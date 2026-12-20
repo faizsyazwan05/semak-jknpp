@@ -3,7 +3,7 @@
   "short_name": "SEMAK",
   "description": "Sistem Elektronik Maklumat Audit Kesihatan, Bahagian Perkhidmatan Kejuruteraan JKN Pulau Pinang",
   "lang": "ms",
-  "id": "./",
+  "id": "/semak-jknpp/",
   "start_url": "./?buka=1",
   "scope": "./",
   "display": "standalone",
