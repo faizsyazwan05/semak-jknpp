@@ -123,6 +123,26 @@ textarea.in{resize:vertical;min-height:74px}
 .bar i{display:block;height:100%}
 .bars{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 44px;gap:8px 12px;align-items:center;font-size:13.5px}
 .legend{display:flex;gap:14px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+/* ---------- Tracker fasa ---------- */
+.trk{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2.6fr) 130px;gap:10px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line2);cursor:pointer}
+.trk:last-child{border-bottom:0}.trk:hover{background:#FAFBFC}
+.trk .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fasa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.fasa .st{position:relative;text-align:center;font-size:11.5px;color:var(--mut);line-height:1.25}
+.fasa .st:before{content:'';position:absolute;top:10px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.fasa .st:first-child:before{display:none}.fasa .st.ok:before{background:var(--good)}
+.fasa .dot{position:relative;z-index:1;width:22px;height:22px;border-radius:50%;margin:0 auto 4px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--mut)}
+.fasa .ok .dot{background:var(--good);border-color:var(--good);color:#fff}
+.fasa .kini .dot{border-color:var(--teg);color:var(--teg);background:var(--tegS)}
+.fasa .ok{color:var(--ink2)}.fasa .tk{display:block;font-size:10.5px;color:var(--mut2);margin-top:1px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.lewat{background:var(--ncrS);color:var(--ncr)}.badge.dekat{background:var(--tegS);color:var(--teg)}.badge.ok{background:var(--goodS);color:var(--good)}.badge.n{background:var(--line2);color:var(--ink2)}
+@media(max-width:760px){.trk{grid-template-columns:1fr}}
+.fasaEd{display:grid;gap:10px}.fasaEd .rw{display:grid;grid-template-columns:24px minmax(0,1fr) 170px 70px;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.fasaEd .rw.ok{border-color:#B7E1C8;background:#F6FBF8}
+@media(max-width:700px){.fasaEd .rw{grid-template-columns:28px 1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.chips label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;background:#fff}
+.chips label:has(input:checked){border-color:var(--pri);background:var(--priS)}.chips button{border:0;background:none;color:var(--mut2);cursor:pointer;padding:0 0 0 2px;font-size:14px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 
 /* ---------- Senarai audit ---------- */
@@ -342,6 +362,36 @@ function julat(a, b) {
   return fd(a) + ' hingga ' + fd(b);
 }
 function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function tambahHari(s, n) { var p = String(s || '').split('-').map(Number); if (!p[0]) return ''; var d = new Date(p[0], p[1] - 1, p[2] + (+n || 0)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function bezaHari(s) { var p = String(s || '').split('-').map(Number), t = today().split('-').map(Number); if (!p[0]) return null; return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(t[0], t[1] - 1, t[2])) / 86400000); }
+var FASA = [['audit', 'Audit'], ['analisa', 'Analisa'], ['maklum', 'Pemakluman rasmi'], ['tutup', 'Penutupan oleh syarikat']];
+// Status empat fasa audit. Fasa ditanda automatik (penemuan direkod, laporan dijana, emel dihantar, semua penemuan ditutup) atau secara manual.
+function fasaAudit(a, r) {
+  var f = a.fasa || {}; r = r || a.ringkasan || { jum: 0, selesai: 0, ncrBuka: 0, siapAkhir: '' };
+  function st(k, auto, tAuto) { var o = f[k] || {}; if (o.batal) return { ok: false }; if (o.ok) return { ok: true, tarikh: o.tarikh || tAuto || '', manual: !!o.manual }; return auto ? { ok: true, tarikh: tAuto || '', auto: true } : { ok: false }; }
+  var akhir = a.tarikhAkhir || a.tarikhMula;
+  var L = [st('audit', r.jum > 0 && akhir && akhir <= today(), akhir), st('analisa', !!a.laporanDocId, ''), st('maklum', false, ''), st('tutup', r.jum > 0 && r.selesai >= r.jum, r.siapAkhir)];
+  var tempoh = +f.tempoh || +(a.surat && a.surat.tempoh) || 14;
+  var tt = f.tarikhTutup || (L[2].ok && L[2].tarikh ? tambahHari(L[2].tarikh, tempoh) : '');
+  var kini = -1; for (var i = 0; i < 4; i++) if (!L[i].ok) { kini = i; break; }
+  return { L: L, tempoh: tempoh, tarikhTutup: tt, tetap: !!f.tarikhTutup, baki: tt && !L[3].ok ? bezaHari(tt) : null, kini: kini, emel: f.emel || [] };
+}
+function lencanaTutup(F) {
+  if (F.L[3].ok) return '<span class="badge ok">Ditutup</span>';
+  if (F.baki === null) return F.L[2].ok ? '<span class="badge n">Tiada tarikh tutup</span>' : '<span class="badge n">Belum dimaklumkan</span>';
+  if (F.baki < 0) return '<span class="badge lewat">Lewat ' + (-F.baki) + ' hari</span>';
+  if (F.baki === 0) return '<span class="badge lewat">Tamat hari ini</span>';
+  return '<span class="badge ' + (F.baki <= 3 ? 'dekat' : 'n') + '">' + F.baki + ' hari lagi</span>';
+}
+function lukisFasa(F) {
+  return '<div class="fasa">' + FASA.map(function (x, i) { var o = F.L[i]; return '<div class="st' + (o.ok ? ' ok' : i === F.kini ? ' kini' : '') + '"><div class="dot">' + (o.ok ? '\u2713' : i + 1) + '</div>' + esc(x[1]) + '<span class="tk">' + (o.ok ? esc(o.tarikh ? fd(o.tarikh) : 'Selesai') : i === 3 && F.tarikhTutup ? 'Sasaran ' + esc(fd(F.tarikhTutup)) : '&nbsp;') + '</span></div>'; }).join('') + '</div>';
+}
+// Ringkasan status penemuan bagi audit yang sedang dibuka (sama bentuk dengan ringkasan dalam bootstrap).
+function ringkasDari(R) {
+  var o = { jum: 0, selesai: 0, ncrBuka: 0, siapAkhir: '' };
+  R.penemuan.forEach(function (f) { if (katCls(f.kategori) === 'good') return; o.jum++; var sel = f.status === 'Selesai'; if (sel) { o.selesai++; if (f.tarikhSiap > o.siapAkhir) o.siapAkhir = f.tarikhSiap; } else if (katCls(f.kategori) === 'ncr') o.ncrBuka++; });
+  return o;
+}
 function admin() { return S.user && S.user.peranan === 'Admin'; }
 function bolehTulis() { return S.user && S.user.peranan !== 'Pemantau'; }
 
@@ -453,7 +503,7 @@ function mula() {
   });
 }
 function terimaBootstrap(r) {
-  S.user = r.user; S.app = r.app; S.jenis = r.jenis; S.audits = r.audits; S.tema = r.tema; S.tetapan = r.tetapan; S.pustaka = r.pustaka; S.pengguna = r.pengguna || [];
+  S.user = r.user; S.app = r.app; S.jenis = r.jenis; S.audits = r.audits; S.tema = r.tema; S.tetapan = r.tetapan; S.pustaka = r.pustaka; S.pengguna = r.pengguna || []; S.kenalan = r.kenalan || [];
   $('meNama').textContent = r.user.nama || r.user.emel; $('meRole').textContent = r.user.peranan + ' \u00b7 ' + r.user.emel;
 }
 function segar() { return run('getBootstrap', S.token).then(function (r) { if (r.ok) terimaBootstrap(r); return r; }); }
@@ -494,6 +544,13 @@ function vUtama() {
     stat('NCR', tot.ncr, tot.jum ? Math.round(tot.ncr / tot.jum * 100) + '% daripada penemuan' : '', 'ncr') +
     stat('Teguran & pemerhatian', tot.teg, '', 'teg') +
     stat('Tindakan selesai', pct + '%', tot.sel + ' daripada ' + tot.jum + ' penemuan', 'ok') + '</div>';
+  var FA = A.map(function (a) { return { a: a, F: fasaAudit(a) }; });
+  var pantau = FA.filter(function (x) { return x.a.status !== 'Selesai' && x.F.L[2].ok && !x.F.L[3].ok; }).sort(function (p, q) { return (p.F.baki === null ? 9999 : p.F.baki) - (q.F.baki === null ? 9999 : q.F.baki); });
+  var lewat = pantau.filter(function (x) { return x.F.baki !== null && x.F.baki < 0; }).length, dekat = pantau.filter(function (x) { return x.F.baki !== null && x.F.baki >= 0 && x.F.baki <= 3; }).length;
+  if (lewat || dekat) h += '<div class="hint" style="margin:-4px 0 16px;padding:10px 14px;border-radius:10px;background:' + (lewat ? 'var(--ncrS);color:var(--ncr)' : 'var(--tegS);color:var(--teg)') + ';font-size:13.5px"><b>Perhatian:</b> ' + (lewat ? lewat + ' audit telah melepasi tarikh tutup NCR' : '') + (lewat && dekat ? ' dan ' : '') + (dekat ? dekat + ' audit akan tamat tempoh dalam 3 hari' : '') + '. Lihat Pemantauan penutupan NCR di bawah.</div>';
+  var trk = FA.slice().sort(function (p, q) { return (p.a.status === 'Selesai') - (q.a.status === 'Selesai') || String(q.a.tarikhMula).localeCompare(String(p.a.tarikhMula)); }).slice(0, 8);
+  h += '<div class="card" style="margin-bottom:18px"><div class="hd"><h3>Tracker fasa audit</h3><div class="sp"></div><span class="mut small">Audit → Analisa → Pemakluman rasmi → Penutupan</span></div><div class="bd" style="padding-top:4px">' +
+    (trk.length ? trk.map(function (x) { var t = jenisById(x.a.jenis); return '<div class="trk" data-tr="' + esc(x.a.id) + '"><div><div class="nm" title="' + esc(x.a.fasiliti) + '">' + esc(x.a.fasiliti) + '</div><div class="mut small"><span class="pill jen ' + esc(x.a.jenis) + '">' + esc(t ? t.kod : x.a.jenis) + '</span> ' + esc(julat(x.a.tarikhMula, x.a.tarikhAkhir)) + '</div></div>' + lukisFasa(x.F) + '<div style="text-align:right">' + lencanaTutup(x.F) + '</div></div>'; }).join('') : '<div class="mut small">Belum ada audit.</div>') + '</div></div>';
   // ikut jenis
   var perJ = S.jenis.map(function (t) {
     var x = { t: t, a: 0, jum: 0, ncr: 0, teg: 0, sel: 0 };
@@ -509,6 +566,9 @@ function vUtama() {
     h += '<div><b>' + esc(x.t.kod) + '</b> <span class="mut small">' + x.a + ' audit</span></div><div class="bar" title="' + x.ncr + ' NCR, ' + x.teg + ' teguran"><i style="width:' + (x.ncr / mx * 100) + '%;background:var(--ncr)"></i><i style="width:' + (x.teg / mx * 100) + '%;background:var(--teg)"></i></div><div class="r"><b>' + x.jum + '</b></div>';
   });
   h += '</div></div></div>';
+  h += '<div class="card"><div class="hd"><h3>Pemantauan penutupan NCR</h3></div><div class="bd">' + (pantau.length ? '<div class="alist">' + pantau.map(function (x) {
+    var r = x.a.ringkasan; return '<div class="trk" style="grid-template-columns:minmax(0,1fr) auto" data-tr="' + esc(x.a.id) + '"><div><div class="nm">' + esc(x.a.fasiliti) + '</div><div class="mut small">' + (r.jum - r.selesai) + ' daripada ' + r.jum + ' penemuan belum ditutup (' + r.ncrBuka + ' NCR)' + (x.F.tarikhTutup ? ' · tarikh tutup ' + esc(fd(x.F.tarikhTutup)) : '') + '</div></div>' + lencanaTutup(x.F) + '</div>';
+  }).join('') + '</div>' : '<div class="mut small">Tiada audit yang sedang menunggu penutupan oleh syarikat.</div>') + '</div></div>';
   // tema keseluruhan tidak tersedia tanpa butiran; papar status tindakan ikut audit aktif
   var akt = A.filter(function (a) { return a.status !== 'Selesai' && a.ringkasan.jum; }).slice(0, 6);
   h += '<div class="card"><div class="hd"><h3>Kemajuan tindakan pembetulan</h3></div><div class="bd">' + (akt.length ? '<div class="bars">' + akt.map(function (a) {
@@ -517,6 +577,7 @@ function vUtama() {
   }).join('') + '</div>' : '<div class="mut small">Tiada audit aktif dengan penemuan.</div>') + '</div></div></div></div>';
   $('page').innerHTML = h;
   $('lihatSemua').onclick = function () { pergi('audit'); };
+  $('page').querySelectorAll('[data-tr]').forEach(function (e) { e.onclick = function () { bukaAudit(e.dataset.tr, 'tutup'); }; });
   ikatKadAudit();
 }
 function stat(k, v, s, cls) { return '<div class="stat ' + cls + '"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s) + '</div></div>'; }
@@ -609,12 +670,12 @@ function vAuditView() {
   var h = '<div class="ahead"><div class="row"><div class="sp"><h2>' + esc(a.fasiliti) + '</h2><div class="meta"><span class="pill jen ' + esc(a.jenis) + '">' + esc(t.nama) + '</span><span>' + esc(julat(a.tarikhMula, a.tarikhAkhir)) + '</span>' +
     (a.daerah ? '<span>Daerah ' + esc(a.daerah) + '</span>' : '') + (a.tajuk ? '<span>' + esc(a.tajuk) + '</span>' : '') + (a.status === 'Selesai' ? '<span class="pill done">Selesai</span>' : '') + '</div></div>' +
     '<div class="cnt row"><span class="pill ncr">' + c.ncr + ' NCR</span><span class="pill teg">' + c.teg + ' Teguran</span>' + (c.pem ? '<span class="pill pem">' + c.pem + ' Pemerhatian</span>' : '') + (c.good ? '<span class="pill good">' + c.good + ' Good Practice</span>' : '') + '<span class="pill n">' + c.jum + ' jumlah</span></div></div></div>' +
-    '<div class="tabs" id="tabs">' + [['penemuan', 'Penemuan'], ['laporan', 'Laporan & analisa'], ['surat', 'Surat rasmi'], ['maklumat', 'Maklumat & pasukan']].map(function (x) { return '<button data-t="' + x[0] + '"' + (S.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><div id="tabBody"></div>';
+    '<div class="tabs" id="tabs">' + [['penemuan', 'Penemuan'], ['laporan', 'Laporan & dokumen'], ['surat', 'Surat rasmi'], ['tutup', 'Pemakluman & penutupan'], ['maklumat', 'Maklumat & pasukan']].map(function (x) { return '<button data-t="' + x[0] + '"' + (S.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><div id="tabBody"></div>';
   $('page').innerHTML = h;
   $('tabs').querySelectorAll('button').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.t; $('tabs').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); lukisTab(); }; });
   lukisTab();
 }
-function lukisTab() { ({ penemuan: tPenemuan, laporan: tLaporan, surat: tSurat, maklumat: tMaklumat }[S.tab] || tPenemuan)(); }
+function lukisTab() { ({ penemuan: tPenemuan, laporan: tLaporan, surat: tSurat, tutup: tTutup, maklumat: tMaklumat }[S.tab] || tPenemuan)(); }
 function segarAudit() { return muatSemula().then(function () { vAuditView(); }); }
 
 /* ---------------- Tab: Penemuan ---------------- */
@@ -659,7 +720,7 @@ function kadPenemuan(x, t) {
   var good = katCls(x.kategori) === 'good';
   return '<div class="fi' + (x.status === 'Selesai' ? ' selesai' : '') + '"><div class="no">' + x.no + '</div><div>' +
     '<div class="row" style="gap:6px;margin-bottom:4px"><span class="pill ' + katCls(x.kategori) + '">' + esc(x.kategori) + '</span>' + (x.keutamaan ? '<span class="pill ncr" style="background:#fff;border-color:#F1C6C2">Keutamaan tinggi</span>' : '') +
-    (good ? '' : (x.status === 'Selesai' ? '<span class="pill done">Tindakan selesai</span>' : '<span class="pill o">Terbuka</span>')) + '<span class="mut small">' + esc(x.tema) + '</span></div>' +
+    (good ? '' : (x.status === 'Selesai' ? '<span class="pill done">Tindakan selesai' + (x.tarikhSiap ? ' ' + esc(fd(x.tarikhSiap)) : '') + '</span>' : '<span class="pill o">Terbuka</span>')) + '<span class="mut small">' + esc(x.tema) + '</span></div>' +
     '<div class="tx">' + nl(x.penemuan) + '</div><div class="dt">' +
     (x.implikasi ? '<div><b>' + (good ? 'Catatan' : 'Implikasi') + ':</b> ' + nl(x.implikasi) + '</div>' : '') +
     (x.cadangan ? '<div><b>Cadangan pembaikan:</b> ' + nl(x.cadangan) + '</div>' : '') +
@@ -672,7 +733,7 @@ function tukarStatus(x, b) {
   b.disabled = true;
   run('setStatusPenemuan', S.token, x.id, x.status === 'Selesai' ? 'Terbuka' : 'Selesai').then(function (r) {
     if (!r.ok) { b.disabled = false; toast(r.message, false); return; }
-    x.status = x.status === 'Selesai' ? 'Terbuka' : 'Selesai'; tPenemuan(); segar();
+    x.status = x.status === 'Selesai' ? 'Terbuka' : 'Selesai'; x.tarikhSiap = x.status === 'Selesai' ? today() : ''; tPenemuan(); segar();
   });
 }
 function padamPenemuan(x) {
@@ -794,6 +855,10 @@ function tLaporan() {
     '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Laporan audit teknikal</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Laporan lengkap dijana sebagai Google Doc mengikut format JKNPP: muka depan, ringkasan, analisa dan rumusan, penemuan keutamaan tinggi, kesimpulan dan syor, serta jadual penemuan terperinci bersama gambar.</p>' +
     (bolehTulis() ? '<button class="btn p" id="janaL"' + (R.penemuan.length ? '' : ' disabled') + '>Jana laporan</button> ' : '') + '<button class="btn" id="csvB"' + (R.penemuan.length ? '' : ' disabled') + '>Eksport Excel (CSV)</button>' +
     '<div id="lapOut">' + pautanOut(a.laporanDocId) + '</div></div></div>' +
+    '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Pembentangan</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Slaid mengikut format pembentangan audit: muka depan, ringkasan, pembahagi perkhidmatan, satu slaid bagi setiap penemuan bersama gambar, keutamaan tinggi dan syor.</p>' +
+    (bolehTulis() ? '<button class="btn p" id="janaSl"' + (R.penemuan.length ? '' : ' disabled') + '>Jana pembentangan</button>' : '') + '<div>' + pautanSlaid(a.slaidId) + '</div></div></div>' +
+    '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang maklum balas kontraktor</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang untuk syarikat mengisi tindakan, tarikh siap dan gambar selepas pembaikan: muka depan dengan arahan, jadual pemantauan status, dan satu halaman bagi setiap penemuan. Tarikh sasaran diambil daripada tab Pemakluman & penutupan.</p>' +
+    (bolehTulis() ? '<button class="btn p" id="janaBr"' + (R.penemuan.length ? '' : ' disabled') + '>Jana borang maklum balas</button>' : '') + '<div>' + pautanSlaid(a.borangId) + '</div></div></div>' +
     '<div class="card"><div class="hd"><h3>Kesimpulan dan syor</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Satu syor setiap baris. Biarkan kosong untuk guna syor automatik.</p><textarea class="in" id="syor" rows="7"' + (bolehTulis() ? '' : ' disabled') + '>' + esc(a.syor) + '</textarea>' +
     (bolehTulis() ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="syorOk">Simpan syor</button><button class="btn sm g" id="syorAuto">Isi dengan syor automatik</button></div>' : '') + '</div></div></div>';
   // pratonton analisa
@@ -821,6 +886,8 @@ function tLaporan() {
       a.laporanDocId = r.id; $('lapOut').innerHTML = pautanOut(r.id, true); toast('Laporan dijana.');
     });
   };
+  if ($('janaSl')) $('janaSl').onclick = function () { janaDek('slaid'); };
+  if ($('janaBr')) $('janaBr').onclick = function () { janaDek('borang'); };
   $('csvB').onclick = function () {
     run('eksportCsv', S.token, a.id).then(function (r) {
       if (!r.ok) { toast(r.message, false); return; }
@@ -835,6 +902,26 @@ function tLaporan() {
     };
     $('syorAuto').onclick = function () { $('syor').value = M.syor.join('\n'); };
   }
+}
+function pautanSlaid(id, baru) {
+  if (!id) return '';
+  var b = 'https://docs.google.com/presentation/d/' + encodeURIComponent(id);
+  return '<div class="out"><span class="small" style="flex-basis:100%">' + (baru ? 'Fail sedia.' : 'Fail terakhir dijana.') + ' Jana semula untuk kemas kini.</span>' +
+    '<a class="btn sm" target="_blank" rel="noopener" href="' + b + '/edit">Buka Google Slides</a><a class="btn sm" target="_blank" rel="noopener" href="' + b + '/export/pptx">Muat turun PowerPoint</a><a class="btn sm" target="_blank" rel="noopener" href="' + b + '/export/pdf">Muat turun PDF</a></div>';
+}
+// Jana slaid secara berperingkat; pelayan berhenti setiap ~4 minit dan disambung semula di sini.
+function janaDek(jenis) {
+  var a = S.audit.audit, lbl = jenis === 'slaid' ? 'pembentangan' : 'borang maklum balas';
+  busy(true, 'Menjana ' + lbl + '. Ini mengambil masa beberapa minit jika banyak gambar...');
+  (function langkah(mula) {
+    run('janaSlaid', S.token, a.id, jenis, mula).then(function (r) {
+      if (!r.ok) { busy(false); toast(r.message, false); return; }
+      if (!r.selesai) { busy(true, 'Menjana ' + lbl + ': ' + r.seterusnya + ' daripada ' + r.jumlah + ' slaid siap...'); langkah(r.seterusnya); return; }
+      busy(false); a[jenis === 'slaid' ? 'slaidId' : 'borangId'] = r.id;
+      if (S.tab === 'laporan') tLaporan();
+      toast((jenis === 'slaid' ? 'Pembentangan' : 'Borang maklum balas') + ' dijana (' + r.jumlah + ' slaid).');
+    });
+  })(0);
 }
 function pautanOut(id, baru) {
   if (!id) return '';
@@ -898,6 +985,84 @@ function lukisKertas() {
     '<div class="sig">' + (D.tandatangan && tet.lakaranTandatangan ? '<img src="' + esc(tet.lakaranTandatangan) + '" alt="Tandatangan">' : '') + (D.tandatangan && tet.lakaranCop ? '<img src="' + esc(tet.lakaranCop) + '" alt="Cop">' : '') + (D.tandatangan && (tet.lakaranTandatangan || tet.lakaranCop) ? '' : '<br><br>') + '</div>' +
     '<p style="text-align:left"><b>(' + esc(D.nama ? D.nama.toUpperCase() : 'NAMA PENANDATANGAN') + ')</b><br>' + nl(D.jawatan) + '</p><p style="text-align:left">s.k.:<br>' + nl(D.sk) + '</p>';
   $('paper').innerHTML = h;
+}
+
+/* ---------------- Tab: Pemakluman & penutupan ---------------- */
+function tTutup() {
+  var R = S.audit, a = R.audit, r = ringkasDari(R), F = fasaAudit(a, r), tulis = bolehTulis();
+  var ket = ['Ditanda selesai secara automatik apabila penemuan direkodkan dan tarikh audit telah berlalu.', 'Ditanda selesai secara automatik apabila laporan audit dijana.', 'Ditanda selesai secara automatik apabila surat dan laporan diemel kepada syarikat.', 'Ditanda selesai secara automatik apabila semua penemuan ditanda selesai.'];
+  var h = '<div class="stack"><div class="card"><div class="hd"><h3>Tracker fasa</h3><div class="sp"></div>' + lencanaTutup(F) + '</div><div class="bd">' + lukisFasa(F) +
+    '<div class="fasaEd" style="margin-top:16px">' + FASA.map(function (x, i) {
+      var o = F.L[i];
+      return '<div class="rw' + (o.ok ? ' ok' : '') + '"><input type="checkbox" data-fk="' + x[0] + '"' + (o.ok ? ' checked' : '') + (tulis ? '' : ' disabled') + '><div><b>' + esc(x[1]) + '</b><div class="hint" style="margin:0">' + esc(ket[i]) + (o.auto ? ' (automatik)' : o.manual ? ' (manual)' : '') + '</div></div>' +
+        '<input class="in" type="date" data-ft="' + x[0] + '" value="' + esc(o.tarikh || '') + '"' + (tulis && o.ok ? '' : ' disabled') + '><span class="small mut">' + (o.ok ? 'Selesai' : 'Belum') + '</span></div>';
+    }).join('') + '</div></div></div>' +
+    '<div class="split"><div class="stack"><div class="card"><div class="hd"><h3>Tempoh dan tarikh tutup NCR</h3></div><div class="bd"><div class="g2"><div class="fg"><label class="f">Tempoh penutupan (hari)</label><input class="in" type="number" min="1" id="fTem" value="' + esc(F.tempoh) + '"' + (tulis ? '' : ' disabled') + '></div>' +
+    '<div class="fg"><label class="f">Tarikh tutup</label><input class="in" type="date" id="fTT" value="' + esc(a.fasa && a.fasa.tarikhTutup || '') + '"' + (tulis ? '' : ' disabled') + '><div class="hint">' + (F.tetap ? 'Ditetapkan secara manual.' : F.tarikhTutup ? 'Anggaran ' + esc(fd(F.tarikhTutup)) + ' (tarikh pemakluman + tempoh). Isi untuk tetapkan.' : 'Isi selepas surat dihantar, atau biarkan kosong untuk dikira daripada tarikh pemakluman.') + '</div></div></div>' +
+    '<p class="small" style="margin:0 0 10px">Status penemuan: <b>' + r.selesai + '</b> daripada <b>' + r.jum + '</b> ditutup' + (r.ncrBuka ? ', <b style="color:var(--ncr)">' + r.ncrBuka + ' NCR</b> masih terbuka' : '') + '. Tanda penemuan selesai dalam tab Penemuan.</p>' +
+    (tulis ? '<button class="btn" id="fSimpan">Simpan tempoh & tarikh</button>' : '') + '</div></div></div>';
+  h += '<div class="stack"><div class="card"><div class="hd"><h3>Pemakluman rasmi kepada syarikat</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Hantar surat, laporan dan borang maklum balas kepada wakil syarikat terus dari SEMAK. Fasa pemakluman ditanda selesai dan tarikh tutup dikira secara automatik selepas emel dihantar.</p>' +
+    '<div class="small" style="margin-bottom:10px">' + [['Surat', a.suratDocId], ['Laporan', a.laporanDocId], ['Borang maklum balas', a.borangId], ['Pembentangan', a.slaidId]].map(function (x) { return '<div>' + (x[1] ? '<span style="color:var(--good)">\u2713</span> ' : '<span style="color:var(--mut2)">\u25cb</span> ') + esc(x[0]) + (x[1] ? ' sedia' : ' belum dijana') + '</div>'; }).join('') + '</div>' +
+    (tulis ? '<button class="btn p" id="fEmel">Emel kepada syarikat</button>' : '') + '</div></div>' +
+    '<div class="card"><div class="hd"><h3>Sejarah emel</h3></div><div class="bd">' + (F.emel.length ? F.emel.slice().reverse().map(function (e) { return '<div style="padding:8px 0;border-bottom:1px solid var(--line2)"><div class="small"><b>' + esc(e.masa) + '</b> oleh ' + esc(e.oleh) + '</div><div class="small">Kepada: ' + esc((e.ke || []).join(', ')) + (e.cc && e.cc.length ? '<br>s.k.: ' + esc(e.cc.join(', ')) : '') + '</div><div class="small mut">' + esc(e.subjek) + ' \u00b7 ' + esc((e.lampiran || []).join(', ')) + '</div></div>'; }).join('') : '<div class="mut small">Belum ada emel dihantar.</div>') + '</div></div></div></div></div>';
+  $('tabBody').innerHTML = h;
+  if (!tulis) return;
+  function simpan(o, msg) { return run('saveAuditMedan', S.token, a.id, 'fasa', o).then(function (x) { if (!x.ok) { toast(x.message, false); return; } a.fasa = x.fasa; toast(msg || 'Disimpan.'); segar(); tTutup(); }); }
+  $('tabBody').querySelectorAll('[data-fk]').forEach(function (c) { c.onchange = function () {
+    var k = c.dataset.fk, o = {}; o[k] = c.checked ? { ok: true, tarikh: ($('tabBody').querySelector('[data-ft="' + k + '"]').value || today()) } : { batal: true };
+    c.disabled = true; simpan(o, c.checked ? 'Fasa ditanda selesai.' : 'Tanda fasa dibuang.');
+  }; });
+  $('tabBody').querySelectorAll('[data-ft]').forEach(function (d) { d.onchange = function () { var o = {}; o[d.dataset.ft] = { ok: true, tarikh: d.value || today() }; simpan(o, 'Tarikh fasa disimpan.'); }; });
+  $('fSimpan').onclick = function () { this.disabled = true; simpan({ tempoh: +$('fTem').value || 14, tarikhTutup: $('fTT').value }, 'Tempoh dan tarikh tutup disimpan.'); };
+  $('fEmel').onclick = borangEmel;
+}
+function isiEmel(lamp) {
+  var R = S.audit, a = R.audit, D = R.surat, c = R.model.c, t = jenisById(a.jenis) || { nama: a.jenis }, F = fasaAudit(a, ringkasDari(R));
+  var tt = F.tarikhTutup || tambahHari(today(), F.tempoh), nm = { surat: 'surat', laporan: 'laporan audit', borang: 'Borang Maklum Balas Penutupan Penemuan', slaid: 'slaid pembentangan' };
+  var L = Object.keys(nm).filter(function (k) { return lamp[k]; }).map(function (k) { return nm[k]; });
+  var senarai = L.length > 1 ? L.slice(0, -1).join(', ') + ' dan ' + L[L.length - 1] : (L[0] || 'dokumen berkaitan');
+  var pecah = [c.ncr + ' ketidakpatuhan (NCR)'].concat(c.teg ? [c.teg + ' teguran'] : []).concat(c.pem ? [c.pem + ' pemerhatian'] : []);
+  return 'Tuan/Puan,\n\n' + D.tajuk + '\n\nDengan segala hormatnya saya merujuk perkara di atas.\n\n' +
+    '2.  Bersama-sama ini dikemukakan ' + senarai + ' berhubung lawatan pemeriksaan teknikal ' + t.nama + ' yang telah diadakan pada ' + R.model.tarikh + ' di ' + a.fasiliti + ' untuk perhatian dan tindakan pihak tuan.\n\n' +
+    '3.  Hasil pemeriksaan mendapati sebanyak ' + c.jum + ' penemuan yang terdiri daripada ' + (pecah.length > 1 ? pecah.slice(0, -1).join(', ') + ' dan ' + pecah[pecah.length - 1] : pecah[0]) + '. Pihak tuan adalah dimohon untuk melaksanakan tindakan penambahbaikan dengan kadar segera dan mengemukakan maklum balas yang lengkap' + (lamp.borang ? ' menggunakan Borang Maklum Balas Penutupan Penemuan yang dilampirkan' : '') + ' dalam tempoh ' + F.tempoh + ' hari, iaitu selewat-lewatnya pada ' + fd(tt) + '.\n\n' +
+    '4.  Sebarang pertanyaan berhubung perkara ini boleh dikemukakan kepada pihak kami dengan membalas emel ini.\n\nSekian, terima kasih.\n\n\u201cMALAYSIA MADANI\u201d\n\u201cBERKHIDMAT UNTUK NEGARA\u201d\n\nSaya yang menjalankan amanah,\n\n' +
+    (S.user.nama || '') + (S.user.jawatan ? '\n' + S.user.jawatan : '') + '\nBahagian Perkhidmatan Kejuruteraan Negeri\nJabatan Kesihatan Negeri Pulau Pinang';
+}
+function borangEmel() {
+  var R = S.audit, a = R.audit, st = { ke: {}, cc: {}, ubah: false };
+  var lampL = [['surat', 'Surat (PDF)', a.suratDocId, true], ['laporan', 'Laporan audit (PDF)', a.laporanDocId, true], ['borang', 'Borang maklum balas (PowerPoint)', a.borangId, true], ['slaid', 'Pembentangan (PDF)', a.slaidId, false]];
+  var lamp = {}; lampL.forEach(function (x) { lamp[x[0]] = !!x[2] && x[3]; });
+  function chips(jenis) {
+    var L = S.kenalan.filter(function (k) { return k.jenis === jenis; });
+    return L.length ? L.map(function (k) { return '<label><input type="checkbox" data-k="' + jenis + '" value="' + esc(k.emel) + '">' + esc(k.nama ? k.nama + ' <' + k.emel + '>' : k.emel) + '<button type="button" data-xk="' + esc(k.emel) + '" title="Buang daripada senarai">\u00d7</button></label>'; }).join('') : '<span class="mut small">Tiada alamat tersimpan. Taip di bawah; alamat akan disimpan untuk kegunaan akan datang.</span>';
+  }
+  modal('<div class="mh"><h3>Emel kepada syarikat</h3></div><div class="mb">' +
+    '<div class="fg"><label class="f">Kepada (wakil syarikat)</label><div class="chips" id="eKeC">' + chips('syarikat') + '</div><input class="in" id="eKe" placeholder="Taip alamat emel lain, pisahkan dengan koma"></div>' +
+    '<div class="fg"><label class="f">s.k. (pegawai berkaitan)</label><div class="chips" id="eCcC">' + chips('pegawai') + '</div><input class="in" id="eCc" placeholder="Taip alamat emel lain, pisahkan dengan koma"></div>' +
+    '<div class="fg"><label class="f">Subjek</label><input class="in" id="eSub" value="' + esc(R.surat.tajuk) + '"></div>' +
+    '<div class="fg"><label class="f">Lampiran</label>' + lampL.map(function (x) { return '<label class="chk"><input type="checkbox" data-l="' + x[0] + '"' + (lamp[x[0]] ? ' checked' : '') + (x[2] ? '' : ' disabled') + '>' + esc(x[1]) + (x[2] ? '' : ' <span class="mut small">(belum dijana)</span>') + '</label>'; }).join('') + '</div>' +
+    '<div class="fg"><label class="f">Kandungan emel</label><textarea class="in" id="eIsi" rows="14">' + esc(isiEmel(lamp)) + '</textarea><div class="hint">Ayat rasmi dijana automatik. Ubah jika perlu. Emel dihantar melalui akaun pemilik sistem SEMAK atas nama anda, dan balasan akan diterima di emel anda.</div></div>' +
+    '<div class="err" id="eErr"></div></div><div class="mf"><button class="btn" onclick="closeModal()">Batal</button><button class="btn p" id="eHantar">Hantar emel</button></div>', '720px');
+  $('eIsi').oninput = function () { st.ubah = true; };
+  $('modalBox').querySelectorAll('[data-l]').forEach(function (c) { c.onchange = function () { lamp[c.dataset.l] = c.checked; if (!st.ubah) $('eIsi').value = isiEmel(lamp); }; });
+  $('modalBox').querySelectorAll('[data-xk]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var m = b.dataset.xk; run('padamKenalan', S.token, m).then(function (r) { if (r.ok) { S.kenalan = S.kenalan.filter(function (k) { return k.emel !== m; }); b.parentNode.remove(); } }); }; });
+  function kumpul(jenis, inp) {
+    var L = Array.prototype.map.call($('modalBox').querySelectorAll('[data-k="' + jenis + '"]:checked'), function (c) { return c.value; });
+    return L.concat($(inp).value.split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(String));
+  }
+  $('eHantar').onclick = function () {
+    var b = this, d = { ke: kumpul('syarikat', 'eKe'), cc: kumpul('pegawai', 'eCc'), subjek: $('eSub').value.trim(), isi: $('eIsi').value, lampiran: lamp };
+    var re = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[a-z]{2,}$/i, salah = d.ke.concat(d.cc).filter(function (x) { return !re.test(x); });
+    if (!d.ke.length) { $('eErr').textContent = 'Pilih atau taip sekurang-kurangnya satu alamat penerima.'; return; }
+    if (salah.length) { $('eErr').textContent = 'Alamat tidak sah: ' + salah.join(', '); return; }
+    b.disabled = true; $('eErr').textContent = ''; busy(true, 'Menyediakan lampiran dan menghantar emel...');
+    run('hantarEmel', S.token, a.id, d).then(function (r) {
+      busy(false); b.disabled = false;
+      if (!r.ok) { $('eErr').textContent = r.message; return; }
+      a.fasa = r.fasa; closeModal(); toast('Emel dihantar kepada ' + d.ke.join(', ') + '.');
+      segar().then(function () { S.kenalan = S.kenalan || []; tTutup(); });
+    });
+  };
 }
 
 /* ---------------- Tab: Maklumat ---------------- */
@@ -996,7 +1161,9 @@ function vTetapan() {
     '<div class="g3" style="gap:16px;margin-bottom:18px">' + kotak('tandatangan', 'Tandatangan', T.lakaranTandatangan, 'Imbas tandatangan atas kertas putih, potong rapat.') + kotak('cop', 'Cop nama', T.lakaranCop, 'Cop nama dan jawatan.') + kotak('logo', 'Logo kepala surat', T.lakaranLogo, 'Jata / logo KKM untuk kepala surat (pilihan).') + '</div>' +
     '<div class="card"><div class="hd"><h3>Penandatangan dan kepala surat</h3></div><div class="bd"><div class="g2"><div class="fg"><label class="f">Nama penandatangan</label><input class="in" id="tNama" value="' + esc(T.nama) + '" placeholder="cth. IR. ..."></div></div>' +
     '<div class="g2"><div class="fg"><label class="f">Jawatan (satu baris setiap aras)</label><textarea class="in" id="tJaw" rows="4">' + esc(T.jawatan) + '</textarea></div><div class="fg"><label class="f">Kepala surat</label><textarea class="in" id="tKep" rows="4">' + esc(T.kepala) + '</textarea></div></div>' +
-    '<button class="btn p" id="tOk">Simpan</button></div></div>';
+    '<button class="btn p" id="tOk">Simpan</button></div></div>' +
+    '<div class="card" style="margin-top:18px"><div class="hd"><h3>Peringatan emel penutupan NCR</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Setiap hari jam 8 pagi, SEMAK menghantar emel ringkasan kepada semua Admin dan pencipta audit bagi audit yang tarikh tutupnya tinggal 3 hari atau telah lewat.</p>' +
+    '<label class="chk"><input type="checkbox" id="tPer"' + (T.peringatan ? ' checked' : '') + '>Hantar peringatan emel harian</label></div></div>';
   $('page').querySelectorAll('[data-u]').forEach(function (inp) { inp.onchange = function () {
     var file = this.files[0], k = this.dataset.u; this.value = ''; if (!file) return;
     busy(true, 'Memuat naik...');
@@ -1007,6 +1174,10 @@ function vTetapan() {
   $('page').querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () {
     b.disabled = true; run('uploadTetapanGambar', S.token, b.dataset.r, null).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(function () { pergi('tetapan'); }); });
   }; });
+  $('tPer').onchange = function () {
+    var c = this; c.disabled = true;
+    run('setPeringatan', S.token, c.checked).then(function (r) { c.disabled = false; if (!r.ok) { c.checked = !c.checked; toast(r.message, false); return; } S.tetapan.peringatan = c.checked; toast(c.checked ? 'Peringatan harian dihidupkan.' : 'Peringatan harian dimatikan.'); });
+  };
   $('tOk').onclick = function () {
     var b = this; b.disabled = true;
     run('saveTetapan', S.token, { nama: $('tNama').value.trim(), jawatan: $('tJaw').value, kepala: $('tKep').value }).then(function (r) { b.disabled = false; if (!r.ok) { toast(r.message, false); return; } toast('Tetapan disimpan.'); segar(); });

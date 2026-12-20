@@ -150,7 +150,8 @@ function _perenggan_(a, t, D, M) {
 
 /* ======================= GOOGLE DOCS ======================= */
 
-var WARNA_KEPALA = '#D9E8F5';
+var _SZ_ = 10;
+var WARNA_KEPALA = '#0000FF', WARNA_JUMLAH = '#FFC000', WARNA_SUB = '#1155CC';
 
 function _docBaru_(a, row, col, nama) {
   var sh = _tab_(TAB.audit), id = String(sh.getRange(row, col).getValue() || ''), doc = null;
@@ -162,59 +163,96 @@ function _docBaru_(a, row, col, nama) {
   return doc;
 }
 function _gaya_(body) {
-  var st = {}; st[DocumentApp.Attribute.FONT_FAMILY] = 'Arial'; st[DocumentApp.Attribute.FONT_SIZE] = 11;
+  var st = {}; st[DocumentApp.Attribute.FONT_FAMILY] = 'Arial'; st[DocumentApp.Attribute.FONT_SIZE] = 10;
   body.setAttributes(st);
-  body.setMarginTop(56).setMarginBottom(56).setMarginLeft(56).setMarginRight(56);
+  body.setMarginTop(50).setMarginBottom(50).setMarginLeft(54).setMarginRight(54);
 }
 function _p_(body, text, o) {
   o = o || {};
   var p = body.appendParagraph(String(text == null ? '' : text));
-  p.setFontFamily('Arial').setFontSize(o.sz || 11).setBold(!!o.b).setSpacingAfter(o.after == null ? 6 : o.after).setSpacingBefore(o.before || 0);
+  p.setFontFamily('Arial').setFontSize(o.sz || _SZ_).setBold(!!o.b).setSpacingAfter(o.after == null ? 6 : o.after).setSpacingBefore(o.before || 0).setLineSpacing(1.1);
+  if (o.c) p.setForegroundColor(o.c); else p.setForegroundColor('#000000');
   if (o.al) p.setAlignment(o.al);
   if (o.ind) p.setIndentStart(o.ind).setIndentFirstLine(o.ind1 == null ? o.ind : o.ind1);
   return p;
 }
-// Jadual: rows = array baris, setiap sel = string atau array [[label tebal, teks], ...]. hdr = bil baris kepala.
+// Senarai berbintik: label tebal di hadapan (pilihan), kemudian teks.
+function _bintik_(body, label, teks) {
+  var li = body.appendListItem((label || '') + (teks || ''));
+  li.setGlyphType(DocumentApp.GlyphType.BULLET).setFontFamily('Arial').setFontSize(10).setSpacingAfter(4).setLineSpacing(1.1).setAlignment(DocumentApp.HorizontalAlignment.JUSTIFY);
+  var tx = li.editAsText(); tx.setBold(false).setForegroundColor('#000000');
+  if (label) tx.setBold(0, label.length - 1, true);
+  return li;
+}
+// Jadual: rows = array baris, setiap sel = string atau array [[label tebal, teks], ...]. hdr = bil baris kepala (biru, teks putih).
+// o.jum = indeks baris jumlah (kuning), o.emas = indeks baris tajuk perkhidmatan (kuning).
 function _jadual_(body, rows, o) {
   o = o || {};
   var plain = rows.map(function (r) { return r.map(function (c) { return typeof c === 'string' ? c : ''; }); });
   var tb = body.appendTable(plain);
-  tb.setBorderWidth(0.75).setBorderColor('#444444');
+  tb.setBorderWidth(0.75).setBorderColor('#000000');
   for (var i = 0; i < rows.length; i++) {
-    var tr = tb.getRow(i);
+    var tr = tb.getRow(i), kepala = i < (o.hdr || 0) && i !== o.emas;
     for (var j = 0; j < rows[i].length; j++) {
       var cell = tr.getCell(j), v = rows[i][j];
       cell.setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(5).setPaddingRight(5).setVerticalAlignment(DocumentApp.VerticalAlignment.TOP);
       if (o.w && o.w[j]) cell.setWidth(o.w[j]);
-      if (i < (o.hdr || 0)) { cell.setBackgroundColor(WARNA_KEPALA); cell.editAsText().setBold(true); cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER); }
-      else if (o.tengah && o.tengah.indexOf(j) >= 0) cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-      if (o.tebal && o.tebal(i, j)) cell.editAsText().setBold(true);
       if (Array.isArray(v)) {
         cell.clear();
         v.forEach(function (pair, k) {
           var p = k === 0 ? cell.getChild(0).asParagraph() : cell.appendParagraph('');
-          p.setText(pair[0] + pair[1]); p.setSpacingAfter(4).setFontFamily('Arial').setFontSize(10.5);
+          p.setText(pair[0] + pair[1]); p.setSpacingAfter(5).setFontFamily('Arial').setFontSize(9.5).setAlignment(DocumentApp.HorizontalAlignment.JUSTIFY).setLineSpacing(1.05);
           var tx = p.editAsText(); tx.setBold(false); if (pair[0]) tx.setBold(0, pair[0].length - 1, true);
         });
-      }
-      cell.editAsText().setFontFamily('Arial').setFontSize(10.5);
+      } else cell.editAsText().setFontFamily('Arial').setFontSize(9.5);
+      if (kepala) { cell.setBackgroundColor(WARNA_KEPALA); cell.editAsText().setBold(true).setForegroundColor('#FFFFFF').setFontSize(9); if (!o.kiriKepala) cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER); }
+      else if (i === o.emas || i === o.jum) { cell.setBackgroundColor(WARNA_JUMLAH); cell.editAsText().setBold(true); }
+      if (!kepala && o.tengah && o.tengah.indexOf(j) >= 0) cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+      if (!kepala && o.tebal && o.tebal(i, j)) cell.editAsText().setBold(true);
     }
   }
-  body.appendParagraph('').setSpacingAfter(4);
+  body.appendParagraph('').setSpacingAfter(2);
   return tb;
 }
+// Gambar dalam sel: satu gambar besar, atau dua sebaris jika lebih daripada satu.
 function _imejSel_(cell, fileIds, lebar) {
-  var first = true;
+  var p = null, n = 0, dua = fileIds.length > 1, w0 = dua ? (lebar - 6) / 2 : lebar, h0 = dua ? 78 : 160;
   fileIds.forEach(function (fid) {
     try {
       var blob = DriveApp.getFileById(fid).getBlob();
-      var p = first ? cell.getChild(0).asParagraph() : cell.appendParagraph('');
-      first = false;
-      p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(4);
-      var im = p.appendInlineImage(blob), w = im.getWidth(), h = im.getHeight(), k = Math.min(lebar / w, 150 / h, 1);
-      im.setWidth(Math.round(w * k)).setHeight(Math.round(h * k));
+      if (!p || (dua && n % 2 === 0)) { p = n === 0 ? cell.getChild(0).asParagraph() : cell.appendParagraph(''); p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(4); }
+      else p.appendText(' ');
+      var im = p.appendInlineImage(blob), w = im.getWidth(), h = im.getHeight(), k = Math.min(w0 / w, h0 / h, 1);
+      im.setWidth(Math.round(w * k)).setHeight(Math.round(h * k)); n++;
     } catch (e) {}
   });
+}
+// Carta bar bertindan NCR / Teguran (Charts service). Pulangkan null jika gagal.
+function _carta_(judul, rows) {
+  try {
+    var dt = Charts.newDataTable().addColumn(Charts.ColumnType.STRING, '').addColumn(Charts.ColumnType.NUMBER, 'NCR').addColumn(Charts.ColumnType.NUMBER, 'Teguran');
+    rows.forEach(function (r) { dt.addRow([String(r[0]).length > 42 ? String(r[0]).slice(0, 40) + '…' : String(r[0]), r[1], r[2]]); });
+    return Charts.newBarChart().setDataTable(dt.build()).setStacked().setColors(['#D64541', '#F0A830']).setTitle(judul)
+      .setLegendPosition(Charts.Position.BOTTOM).setDimensions(640, 70 + rows.length * 30)
+      .setOption('chartArea', { left: 250, top: 30, width: 330, height: rows.length * 30 - 10 })
+      .setOption('titleTextStyle', { fontSize: 12, bold: true }).setOption('hAxis', { minValue: 0, format: '0' })
+      .build().getAs('image/png').setName('carta.png');
+  } catch (e) { return null; }
+}
+function _sisipCarta_(body, blob) {
+  if (!blob) return;
+  var p = body.appendParagraph(''); p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(6);
+  var im = p.appendInlineImage(blob), k = Math.min(470 / im.getWidth(), 1);
+  im.setWidth(Math.round(im.getWidth() * k)).setHeight(Math.round(im.getHeight() * k));
+}
+// Ringkasan tema dalam ayat: tiga atau empat penemuan pertama, ringkas.
+function _ayatTema_(tema, all) {
+  var f = all.filter(function (x) { return (x.tema || 'Lain-lain') === tema.nama && !_isGood_(x.kategori); }).slice(0, 4).map(function (x) {
+    var s = String(x.penemuan || '').split(/[.;:]/)[0].trim(); if (s.length > 80) s = s.slice(0, 78).replace(/\s+\S*$/, '') + '…';
+    return s.charAt(0).toLowerCase() + s.slice(1);
+  }).filter(String);
+  if (!f.length) return '';
+  return 'Melibatkan ' + (f.length > 1 ? f.slice(0, -1).join(', ') + ' serta ' + f[f.length - 1] : f[0]) + '.';
 }
 
 function janaLaporan(token, auditId) {
@@ -231,64 +269,74 @@ function janaLaporan(token, auditId) {
     var c = M.c, hasP = c.pem > 0, hasG = c.good > 0;
 
     // Muka depan
-    _p_(b, '', { after: 120 });
-    ['AUDIT TEKNIKAL', t.nama.toUpperCase(), a.fasiliti.toUpperCase(), '', M.tarikh.toUpperCase(), ''].forEach(function (l) { _p_(b, l, { b: true, sz: 16, al: AL.CENTER, after: 8 }); });
-    M.G.forEach(function (g) { _p_(b, g.nama.toUpperCase(), { b: true, sz: 12, al: AL.CENTER, after: 4 }); });
+    _p_(b, '', { after: 150 });
+    ['AUDIT TEKNIKAL', t.nama.toUpperCase(), a.fasiliti.toUpperCase()].forEach(function (l) { _p_(b, l, { b: true, sz: 16, al: AL.CENTER, after: 6 }); });
+    _p_(b, M.tarikh.toUpperCase(), { b: true, sz: 13, al: AL.CENTER, before: 14, after: 22 });
+    M.G.forEach(function (g) { _p_(b, g.nama.toUpperCase(), { b: true, sz: 11, al: AL.CENTER, after: 3 }); });
     b.appendPageBreak();
 
     // Ringkasan
-    _p_(b, 'RINGKASAN PENEMUAN', { b: true, sz: 12, after: 8 });
+    _p_(b, 'RINGKASAN PENEMUAN', { b: true, sz: 11, after: 8 });
     var hdr = ['PERKHIDMATAN', 'NCR', 'TEGURAN'].concat(hasP ? ['PEMERHATIAN'] : []).concat(hasG ? ['GOOD PRACTICE'] : []).concat(['JUMLAH']);
     var baris = function (n, x) { return [n, String(x.ncr), String(x.teg)].concat(hasP ? [String(x.pem)] : []).concat(hasG ? [String(x.good)] : []).concat([String(x.jum)]); };
-    var rr = [hdr].concat(M.per.map(function (p) { return baris(p.nama, p); })).concat([baris('JUMLAH', c)]);
+    var rr = [hdr].concat(M.per.map(function (p) { return baris(p.nama.toUpperCase(), p); })).concat([baris('JUMLAH', c)]);
     var ten = []; for (var k = 1; k < hdr.length; k++) ten.push(k);
-    _jadual_(b, rr, { hdr: 1, tengah: ten, tebal: function (i, j) { return i === rr.length - 1 || j === hdr.length - 1; } });
+    _jadual_(b, rr, { hdr: 1, jum: rr.length - 1, tengah: ten, kiriKepala: false, w: [250].concat(ten.map(function () { return Math.round(250 / ten.length); })) });
 
     // Analisa
-    _p_(b, 'ANALISA DAN RUMUSAN PENEMUAN', { b: true, sz: 12, before: 8, after: 8 });
-    _p_(b, '1. Rumusan Eksekutif', { b: true });
+    _p_(b, 'ANALISA DAN RUMUSAN PENEMUAN', { b: true, sz: 13, before: 10, after: 8 });
+    _p_(b, '1. Rumusan Eksekutif', { b: true, c: WARNA_SUB, after: 4 });
     M.rumusan.forEach(function (p) { _p_(b, p, { al: AL.JUSTIFY }); });
-    _p_(b, '2. Analisa Mengikut Tema', { b: true, before: 6 });
-    _jadual_(b, [['TEMA', 'NCR', 'TEGURAN', 'JUMLAH', 'NO. PENEMUAN']].concat(M.temaL.map(function (x) { return [x.nama, String(x.ncr), String(x.teg), String(x.jum), x.no.join(', ')]; })), { hdr: 1, tengah: [1, 2, 3] });
-    _p_(b, '3. Analisa Mengikut Lokasi', { b: true, before: 6 });
-    _p_(b, M.lokTeks, { al: AL.JUSTIFY });
-    if (M.lokL.length) _jadual_(b, [['LOKASI', 'NCR', 'TEGURAN', 'JUMLAH']].concat(M.lokL.map(function (x) { return [x.nama, String(x.ncr), String(x.teg), String(x.jum)]; })), { hdr: 1, tengah: [1, 2, 3] });
-    _p_(b, '4. Penemuan Keutamaan Tinggi', { b: true, before: 6 });
+    _p_(b, '2. Analisa Mengikut Tema', { b: true, c: WARNA_SUB, before: 6, after: 4 });
+    _sisipCarta_(b, _carta_('Bilangan penemuan mengikut tema', M.temaL.map(function (x) { return [x.nama, x.ncr, x.teg]; })));
+    _jadual_(b, [['TEMA', 'NCR', 'TEGURAN', 'JUMLAH', 'NO. PENEMUAN']].concat(M.temaL.map(function (x) { return [x.nama, String(x.ncr), String(x.teg), String(x.jum), x.no.join(', ')]; })), { hdr: 1, tengah: [1, 2, 3], w: [150, 45, 60, 55, 190] });
+    M.temaL.forEach(function (x) { var ay = _ayatTema_(x, M.all); if (ay) _bintik_(b, x.nama + ' (' + x.jum + '): ', ay); });
+    _p_(b, '3. Analisa Mengikut Lokasi', { b: true, c: WARNA_SUB, before: 8, after: 4 });
+    if (M.lokL.length) {
+      _sisipCarta_(b, _carta_('Bilangan penemuan mengikut lokasi', M.lokL.slice(0, 10).map(function (x) { return [x.nama, x.ncr, x.teg]; })));
+      var pc = function (n) { return c.jum ? Math.round(n / (c.jum) * 100) : 0; };
+      M.lokL.slice(0, 3).forEach(function (x) { _bintik_(b, '', x.nama + ' mencatatkan ' + x.jum + ' penemuan (' + pc(x.jum) + '%)' + (x.ncr ? ', dan ' + x.ncr + ' daripadanya adalah NCR.' : ', kesemuanya teguran.')); });
+      var lain = M.lokL.slice(3);
+      if (lain.length) _bintik_(b, '', 'Lokasi lain (' + lain.map(function (x) { return x.nama; }).join(', ') + ') mencatatkan ' + lain.reduce(function (s, x) { return s + x.jum; }, 0) + ' penemuan secara keseluruhan.');
+    }
+    _p_(b, '4. Penemuan Keutamaan Tinggi', { b: true, c: WARNA_SUB, before: 8, after: 4 });
     if (M.pri.length) {
       _p_(b, 'Penemuan berikut melibatkan risiko keselamatan kepada pesakit, kakitangan atau operasi dan perlu diambil tindakan segera:', { al: AL.JUSTIFY });
-      _jadual_(b, [['NO.', 'PENEMUAN', 'LOKASI', 'PERKHIDMATAN']].concat(M.pri.map(function (f) { return [String(f.no), f.penemuan, f.lokasiN, f.perkhidmatan]; })), { hdr: 1, tengah: [0, 3] });
+      _jadual_(b, [['NO.', 'PENEMUAN', 'LOKASI', 'PERKHIDMATAN']].concat(M.pri.map(function (f) { return [String(f.no), f.penemuan, f.lokasiN, f.perkhidmatan]; })), { hdr: 1, tengah: [0, 3], w: [35, 270, 110, 85] });
     } else _p_(b, 'Tiada penemuan ditandakan sebagai keutamaan tinggi.');
-    _p_(b, '5. Kesimpulan dan Syor', { b: true, before: 6 });
-    M.syor.forEach(function (s, i) { _p_(b, (i + 1) + '.  ' + s, { al: AL.JUSTIFY, ind: 18, ind1: 0 }); });
+    _p_(b, '5. Kesimpulan dan Syor', { b: true, c: WARNA_SUB, before: 8, after: 4 });
+    M.syor.forEach(function (s) { _bintik_(b, '', s); });
     if (M.good.length) {
-      _p_(b, '6. Amalan Baik (Good Practice)', { b: true, before: 6 });
-      M.good.forEach(function (f) { _p_(b, '•  ' + f.penemuan + ' (' + f.lokasiN + ')', { ind: 18, ind1: 0 }); });
+      _p_(b, '6. Amalan Baik (Good Practice)', { b: true, c: WARNA_SUB, before: 8, after: 4 });
+      M.good.forEach(function (f) { _bintik_(b, '', f.penemuan + ' (' + f.lokasiN + ')'); });
     }
     b.appendPageBreak();
 
     // Terperinci
-    _p_(b, 'MAKLUMAT PENEMUAN TERPERINCI', { b: true, sz: 12, after: 8 });
-    var W = [95, 245, 175];
-    M.G.forEach(function (g) {
+    _p_(b, 'MAKLUMAT PENEMUAN TERPERINCI', { b: true, sz: 11, after: 8 });
+    var W = [80, 235, 190];
+    M.G.forEach(function (g, gi) {
       var rows = [['PERKHIDMATAN: ' + g.nama.toUpperCase(), '', ''], ['KAWASAN / SKOP / ISU', 'PEMERHATIAN & KOMEN', 'GAMBAR (JIKA ADA)']];
       g.items.forEach(function (f) { rows.push([f.lokasiN, _baris3_(f, t), '']); });
-      var tb = _jadual_(b, rows, { hdr: 2, w: W });
-      try { tb.getRow(0).getCell(0).merge ? null : null; } catch (e) {}
-      // gabung sel kepala perkhidmatan
+      var tb = _jadual_(b, rows, { hdr: 2, emas: 0, w: W });
       try { var r0 = tb.getRow(0); r0.getCell(2).merge(); r0.getCell(1).merge(); r0.getCell(0).getChild(0).asParagraph().setAlignment(AL.LEFT); } catch (e) {}
+      for (var i = 2; i < rows.length; i++) tb.getRow(i).getCell(0).editAsText().setBold(true);
       g.items.forEach(function (f, i) {
         var ids = G.filter(function (x) { return x.penemuanId === f.id; }).map(function (x) { return x.fileId; });
-        if (ids.length) _imejSel_(tb.getRow(i + 2).getCell(2), ids, 160);
+        if (ids.length) _imejSel_(tb.getRow(i + 2).getCell(2), ids, 178);
       });
+      if (gi < M.G.length - 1) b.appendPageBreak();
     });
 
     // Pasukan
     var pas = String(a.pasukan || '').split('\n').map(function (l) { return l.trim(); }).filter(String).map(function (l) { return l.split('|').map(function (x) { return x.trim(); }); });
     if (pas.length) {
-      _p_(b, 'LAMPIRAN: PASUKAN AUDIT', { b: true, sz: 12, before: 10, after: 8 });
-      _jadual_(b, [['BIL', 'NAMA', 'JAWATAN / PTJ', 'PERANAN']].concat(pas.map(function (r, i) { return [String(i + 1), r[0] || '', r[1] || '', r[2] || '']; })), { hdr: 1, tengah: [0] });
+      b.appendPageBreak();
+      _p_(b, 'LAMPIRAN: PASUKAN AUDIT', { b: true, sz: 11, after: 8 });
+      _jadual_(b, [['BIL', 'NAMA', 'JAWATAN / PTJ', 'PERANAN']].concat(pas.map(function (r, i) { return [String(i + 1), r[0] || '', r[1] || '', r[2] || '']; })), { hdr: 1, tengah: [0], w: [35, 190, 190, 90] });
     }
     doc.saveAndClose();
+    _setFasa_(row, function (f) { if (!(f.analisa && f.analisa.ok) && !(f.analisa && f.analisa.batal)) f.analisa = { ok: true, auto: true, tarikh: _hariIni_() }; });
     _log_(u.emel, auditId, 'Jana laporan', '');
     return _pautanDoc_(doc.getId());
   } catch (e) { return _err_(e); }
@@ -301,6 +349,7 @@ function janaSurat(token, auditId) {
     var a = _auditObj_(_rows_(TAB.audit).filter(function (r) { return r._row === row; })[0]);
     var t = _jenis_(a.jenis), F = _penemuanAudit_(auditId), M = _model_(a, F, t), D = _suratData_(a, t, M), tet = _tetapan_();
     var AL = DocumentApp.HorizontalAlignment;
+    _SZ_ = 11;
     var doc = _docBaru_(a, row, 18, 'Surat Laporan Pemeriksaan Teknikal ' + t.kod + ' ' + a.fasiliti);
     var b = doc.getBody(); _gaya_(b); b.setMarginLeft(72).setMarginRight(72);
 
@@ -358,5 +407,304 @@ function eksportCsv(token, auditId) {
     var out = [['No', 'Perkhidmatan', 'Lokasi', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Keutamaan', 'Status', 'Pemeriksa']];
     M.all.forEach(function (f) { out.push([f.no, f.perkhidmatan, f.lokasiN, f.kategori, f.penemuan, f.implikasi, f.cadangan, f.deduction, f.tema, f.keutamaan ? 'Ya' : '', f.status, f.auditor]); });
     return { ok: true, nama: 'Penemuan ' + t.kod + ' ' + a.fasiliti + '.csv', data: '\ufeff' + out.map(function (r) { return r.map(q).join(','); }).join('\r\n') };
+  } catch (e) { return _err_(e); }
+}
+
+/* ======================= PEMBENTANGAN & BORANG (Google Slides) ======================= */
+
+var WN = { navy: '#14213D', kad: '#22325A', emas: '#F5A800', merah: '#D64541', oren: '#E8930C', biru: '#AFC0DD', latar: '#F3F4F8', putih: '#FFFFFF',
+  teks: '#1B2336', kelabu: '#6B7280', garis: '#E1E5EC', hijau: '#2E9E6A', hijauM: '#F1FAF5', pem: '#2F6FB2' };
+var FON = 'Calibri';
+function _wKat_(k) { return _isNcr_(k) ? WN.merah : /pemerhatian/i.test(k) ? WN.pem : _isGood_(k) ? WN.hijau : WN.oren; }
+function _fdp_(s) { var d = _pd_(s); return d ? ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear() : ''; }
+function _latar_(sl, w) { sl.getBackground().setSolidFill(w); }
+function _kotak_(sl, x, y, w, h, isi, garis, bentuk) {
+  var s = sl.insertShape(bentuk || SlidesApp.ShapeType.ROUND_RECTANGLE, x, y, w, h);
+  if (isi) s.getFill().setSolidFill(isi); else s.getFill().setTransparent();
+  if (garis) { s.getBorder().getLineFill().setSolidFill(garis); s.getBorder().setWeight(0.75); } else s.getBorder().setTransparent();
+  return s;
+}
+function _gayaT_(st, o) { st.setFontFamily(FON).setFontSize(o.sz || 10).setBold(!!o.b).setItalic(!!o.i).setForegroundColor(o.c || WN.teks); }
+function _teks_(sl, str, x, y, w, h, o) {
+  o = o || {}; str = String(str == null ? '' : str) || ' ';
+  var s = sl.insertTextBox(str, x, y, w, h), tr = s.getText();
+  _gayaT_(tr.getTextStyle(), o);
+  if (o.al) tr.getParagraphStyle().setParagraphAlignment(o.al);
+  if (o.va) s.setContentAlignment(o.va);
+  return s;
+}
+// Teks berbilang gaya dalam satu kotak: segs = [[teks, gaya], ...]
+function _kaya_(sl, segs, x, y, w, h, al) {
+  segs = segs.filter(function (z) { return z[0]; });
+  var full = segs.map(function (z) { return z[0]; }).join('') || ' ';
+  var s = sl.insertTextBox(full, x, y, w, h), tr = s.getText(), pos = 0;
+  segs.forEach(function (z) { var n = z[0].length; _gayaT_(tr.getRange(pos, pos + n).getTextStyle(), z[1] || {}); pos += n; });
+  if (al) tr.getParagraphStyle().setParagraphAlignment(al);
+  return s;
+}
+function _lencana_(sl, teks, x, y, w, h, isi, o) {
+  var s = _kotak_(sl, x, y, w, h, isi, null);
+  s.getText().setText(teks); _gayaT_(s.getText().getTextStyle(), o || { sz: 8, b: true, c: WN.putih });
+  s.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.CENTER);
+  s.setContentAlignment(SlidesApp.ContentAlignment.MIDDLE);
+  return s;
+}
+function _garis_(sl, x1, y1, x2, y2, w, tebal) {
+  var l = sl.insertLine(SlidesApp.LineCategory.STRAIGHT, x1, y1, x2, y2);
+  l.getLineFill().setSolidFill(w || WN.garis); l.setWeight(tebal || 0.75); return l;
+}
+function _kaki_(sl, X, no, gelap) {
+  _teks_(sl, X.kaki, 20, 383, 560, 14, { sz: 6.5, c: gelap ? WN.biru : WN.kelabu });
+  _teks_(sl, String(no), 640, 383, 60, 14, { sz: 6.5, c: gelap ? WN.biru : WN.kelabu, al: SlidesApp.ParagraphAlignment.END });
+}
+function _gambarGrid_(sl, ids, x, y, w, h, maks) {
+  ids = ids.slice(0, maks || 6); var n = ids.length; if (!n) return;
+  var cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), gap = 5;
+  var cw = (w - gap * (cols - 1)) / cols, ch = (h - gap * (rows - 1)) / rows;
+  ids.forEach(function (fid, i) {
+    try {
+      var im = sl.insertImage(DriveApp.getFileById(fid).getBlob());
+      var iw = im.getWidth(), ih = im.getHeight(), k = Math.min(cw / iw, ch / ih);
+      var c = i % cols, r = Math.floor(i / cols);
+      im.setWidth(iw * k).setHeight(ih * k).setLeft(x + c * (cw + gap) + (cw - iw * k) / 2).setTop(y + r * (ch + gap) + (ch - ih * k) / 2);
+    } catch (e) {}
+  });
+}
+function _kepalaPen_(sl, X, f, g) {
+  var b = sl.insertShape(SlidesApp.ShapeType.ELLIPSE, 20, 16, 28, 28);
+  b.getFill().setSolidFill(WN.emas); b.getBorder().setTransparent();
+  b.getText().setText(String(f.no)); _gayaT_(b.getText().getTextStyle(), { sz: 11, b: true, c: WN.navy });
+  b.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.CENTER); b.setContentAlignment(SlidesApp.ContentAlignment.MIDDLE);
+  _teks_(sl, 'PERKHIDMATAN: ' + g.nama.toUpperCase(), 54, 12, 520, 14, { sz: 6.5, b: true, c: WN.kelabu });
+  _teks_(sl, f.lokasiN, 54, 23, 520, 22, { sz: 13, b: true, c: WN.navy });
+  _lencana_(sl, String(f.kategori).toUpperCase(), 602, 20, 98, 20, _wKat_(f.kategori));
+}
+function _label_(sl, teks, x, y, w, c) { return _teks_(sl, teks, x, y, w, 14, { sz: 6.5, b: true, c: c || WN.kelabu }); }
+
+// --- Pembentangan ---
+function _sCover_(sl, X, P, no) {
+  var a = X.a, t = X.t, c = X.M.c;
+  _latar_(sl, WN.navy);
+  _teks_(sl, 'LAPORAN AUDIT TEKNIKAL', 54, 66, 560, 18, { sz: 10, b: true, c: WN.emas });
+  _teks_(sl, t.nama, 54, 84, 620, 42, { sz: 26, b: true, c: WN.putih });
+  _teks_(sl, a.fasiliti + ', Pulau Pinang', 54, 124, 620, 28, { sz: 17, c: WN.biru });
+  _teks_(sl, 'Tarikh audit: ' + X.M.tarikh, 54, 162, 500, 20, { sz: 11, c: WN.putih });
+  var kad = [[c.jum, 'Jumlah penemuan', WN.emas], [c.ncr, 'NCR', WN.merah], [c.teg, 'Teguran', WN.oren]];
+  if (c.pem) kad.push([c.pem, 'Pemerhatian', WN.biru]);
+  if (c.good) kad.push([c.good, 'Good practice', WN.hijau]);
+  kad.forEach(function (k, i) {
+    var x = 54 + i * 132;
+    _kotak_(sl, x, 230, 120, 84, WN.kad, null);
+    _teks_(sl, String(k[0]), x + 8, 238, 104, 40, { sz: 28, b: true, c: k[2] });
+    _teks_(sl, k[1], x + 8, 280, 104, 20, { sz: 10, c: WN.putih });
+  });
+  _teks_(sl, X.M.G.map(function (g) { return g.kod; }).join('  ·  '), 54, 334, 600, 18, { sz: 9, c: WN.biru });
+  _kaki_(sl, X, no, true);
+}
+function _sRingkasan_(sl, X, P, no) {
+  var M = X.M, c = M.c, per = M.per, hasP = c.pem > 0;
+  _latar_(sl, WN.latar);
+  _teks_(sl, 'Ringkasan penemuan', 26, 16, 600, 28, { sz: 18, b: true, c: WN.teks });
+  var ps = per.slice().sort(function (x, y) { return y.jum - x.jum; });
+  _teks_(sl, c.jum + ' penemuan merangkumi ' + per.length + ' perkhidmatan' + (ps[0] ? '; ' + ps[0].kod + ' mencatatkan bilangan tertinggi.' : '.'), 26, 44, 640, 18, { sz: 9, c: WN.kelabu });
+  var rh = Math.min(28, 250 / (per.length + 2)), top = 78, h = rh * (per.length + 2) + 14;
+  _kotak_(sl, 26, top, 668, h, WN.putih, WN.garis);
+  var kol = [['NCR', 'ncr', WN.merah], ['TEGURAN', 'teg', WN.oren]].concat(hasP ? [['PEMERHATIAN', 'pem', WN.pem]] : []).concat([['JUMLAH', 'jum', WN.teks]]);
+  var xk = function (i) { return 676 - (kol.length - i) * 56; };
+  var y0 = top + 8;
+  _label_(sl, 'PERKHIDMATAN', 38, y0 + rh / 2 - 7, 200);
+  kol.forEach(function (k, i) { _teks_(sl, k[0], xk(i), y0 + rh / 2 - 7, 56, 14, { sz: 6, b: true, c: WN.kelabu, al: SlidesApp.ParagraphAlignment.CENTER }); });
+  var mx = Math.max.apply(null, per.map(function (p) { return p.jum; }).concat([1])), bw = xk(0) - 340;
+  per.forEach(function (p, i) {
+    var y = y0 + rh * (i + 1), m = y + rh / 2;
+    _lencana_(sl, p.kod, 38, m - 8, 50, 16, WN.navy, { sz: 6.5, b: true, c: WN.putih });
+    _teks_(sl, p.nama.replace(/\s*\([^)]*\)\s*$/, ''), 94, m - 8, 230, 16, { sz: 8.5, c: WN.teks });
+    _kotak_(sl, 330, m - 4, bw, 8, '#ECEEF3', null, SlidesApp.ShapeType.RECTANGLE);
+    if (p.ncr) _kotak_(sl, 330, m - 4, bw * p.ncr / mx, 8, WN.merah, null, SlidesApp.ShapeType.RECTANGLE);
+    if (p.teg + p.pem) _kotak_(sl, 330 + bw * p.ncr / mx, m - 4, bw * (p.teg + p.pem) / mx, 8, WN.oren, null, SlidesApp.ShapeType.RECTANGLE);
+    kol.forEach(function (k, j) { _teks_(sl, String(p[k[1]]), xk(j), m - 8, 56, 16, { sz: 9, b: true, c: k[2], al: SlidesApp.ParagraphAlignment.CENTER }); });
+  });
+  var yt = y0 + rh * (per.length + 1);
+  _garis_(sl, 38, yt, 682, yt, WN.garis);
+  _teks_(sl, 'JUMLAH', 94, yt + rh / 2 - 8, 200, 16, { sz: 8.5, b: true });
+  kol.forEach(function (k, j) { _teks_(sl, String(c[k[1]]), xk(j), yt + rh / 2 - 8, 56, 16, { sz: 9, b: true, c: k[2], al: SlidesApp.ParagraphAlignment.CENTER }); });
+  _kaki_(sl, X, no);
+}
+function _sServis_(sl, X, P, no) {
+  var g = P.g, x = _kira_(g.items), nm = g.nama.replace(/\s*\(([^)]*)\)\s*$/, '');
+  _latar_(sl, WN.navy);
+  _teks_(sl, 'PERKHIDMATAN', 54, 140, 400, 16, { sz: 9, b: true, c: WN.emas });
+  _teks_(sl, nm, 54, 156, 620, 32, { sz: 22, b: true, c: WN.putih });
+  _teks_(sl, '(' + g.kod + ')', 54, 188, 400, 18, { sz: 11, c: WN.biru });
+  var k = [[x.jum, 'penemuan', WN.emas], [x.ncr, 'NCR', WN.merah], [x.teg, 'Teguran', WN.oren]];
+  if (x.pem) k.push([x.pem, 'Pemerhatian', WN.biru]);
+  k.forEach(function (z, i) { _teks_(sl, String(z[0]), 54 + i * 90, 232, 85, 34, { sz: 24, b: true, c: z[2] }); _teks_(sl, z[1], 54 + i * 90, 266, 85, 16, { sz: 9, c: WN.putih }); });
+  _kaki_(sl, X, no, true);
+}
+function _sPen_(sl, X, P, no) {
+  var f = P.f, g = P.g, t = X.t, panjang = (f.penemuan + f.implikasi + f.cadangan).length > 650;
+  _latar_(sl, WN.latar);
+  _kepalaPen_(sl, X, f, g);
+  _kotak_(sl, 20, 54, 100, 322, WN.putih, WN.garis);
+  _label_(sl, 'KAWASAN / SKOP / ISU', 24, 60, 94);
+  _teks_(sl, f.lokasiN, 24, 74, 94, 60, { sz: 9, b: true });
+  _kotak_(sl, 128, 54, 262, 322, WN.putih, WN.garis);
+  _label_(sl, 'PEMERHATIAN & KOMEN', 132, 60, 250);
+  var good = _isGood_(f.kategori), s1 = panjang ? 8.5 : 10, s2 = panjang ? 7.5 : 8.5;
+  _kaya_(sl, [[String(f.kategori).toUpperCase() + '\n', { sz: 7, b: true, c: _wKat_(f.kategori) }], [f.penemuan + '\n', { sz: s1, b: true }],
+    [f.implikasi ? '\n' + (good ? 'CATATAN' : 'IMPLIKASI') + '\n' : '', { sz: 6.5, b: true, c: WN.kelabu }], [f.implikasi ? f.implikasi + '\n' : '', { sz: s2 }],
+    [!good && f.cadangan ? '\nCADANGAN PEMBAIKAN\n' : '', { sz: 6.5, b: true, c: WN.kelabu }], [!good && f.cadangan ? f.cadangan : '', { sz: s2 }]], 132, 74, 254, t.deduction ? 236 : 296);
+  if (t.deduction && !good) {
+    _kotak_(sl, 136, 318, 246, 50, WN.latar, null);
+    _label_(sl, 'CADANGAN DEDUCTION', 140, 321, 240);
+    _teks_(sl, f.deduction || ' ', 140, 334, 238, 32, { sz: 8 });
+  }
+  _kotak_(sl, 398, 54, 302, 322, WN.putih, WN.garis);
+  _label_(sl, 'GAMBAR', 402, 60, 280);
+  var ids = X.gb[f.id] || [];
+  if (ids.length) _gambarGrid_(sl, ids, 406, 78, 286, 290, 6); else _teks_(sl, 'Tiada gambar', 406, 200, 286, 20, { sz: 9, i: true, c: WN.kelabu, al: SlidesApp.ParagraphAlignment.CENTER });
+  _kaki_(sl, X, no);
+}
+function _sSenarai_(sl, X, P, no) {
+  _latar_(sl, WN.latar);
+  _teks_(sl, P.tajuk, 26, 16, 640, 28, { sz: 18, b: true });
+  _kotak_(sl, 26, 56, 668, 318, WN.putih, WN.garis);
+  var segs = [];
+  P.baris.forEach(function (b, i) { segs.push([(i ? '\n' : '') + (P.nombor ? (i + 1) + '.  ' : '•  '), { sz: P.sz || 10, b: true, c: WN.navy }]); segs.push([b, { sz: P.sz || 10 }]); });
+  _kaya_(sl, segs, 36, 64, 648, 304);
+  _kaki_(sl, X, no);
+}
+
+// --- Borang maklum balas ---
+function _bCover_(sl, X, P, no) {
+  var a = X.a, t = X.t, c = X.M.c;
+  _latar_(sl, WN.navy);
+  _teks_(sl, 'BORANG MAKLUM BALAS PENUTUPAN PENEMUAN', 54, 50, 560, 16, { sz: 9, b: true, c: WN.emas });
+  _teks_(sl, 'Audit Teknikal ' + t.nama, 54, 66, 620, 30, { sz: 20, b: true, c: WN.putih });
+  _teks_(sl, a.fasiliti + ', Pulau Pinang', 54, 96, 620, 20, { sz: 12, c: WN.biru });
+  var bil = c.jum + ' (' + c.ncr + ' NCR, ' + c.teg + ' Teguran' + (c.pem ? ', ' + c.pem + ' Pemerhatian' : '') + ')';
+  [['TARIKH AUDIT', _fdp_(a.tarikhMula) + (a.tarikhAkhir && a.tarikhAkhir !== a.tarikhMula ? ' - ' + _fdp_(a.tarikhAkhir) : '')], ['TEMPOH PENUTUPAN', X.tempoh + ' hari (sasaran ' + _fdp_(X.sasaran) + ')'], ['BILANGAN PENEMUAN', bil]].forEach(function (r, i) {
+    _teks_(sl, r[0], 54, 132 + i * 34, 400, 12, { sz: 6.5, b: true, c: WN.biru });
+    _teks_(sl, r[1], 54, 143 + i * 34, 500, 18, { sz: 11, c: WN.putih });
+  });
+  _kotak_(sl, 54, 244, 612, 96, WN.kad, null);
+  _kaya_(sl, [['ARAHAN KEPADA SYARIKAT\n', { sz: 8, b: true, c: WN.emas }],
+    ['1. Isi tarikh sebenar pembaikan, tindakan yang diambil dan masukkan gambar selepas pembaikan bagi setiap penemuan.\n2. Kemas kini status dalam Jadual Pemantauan Status.\n3. Kemukakan borang yang lengkap kepada ' + X.pengesah + ' untuk pengesahan penutupan.', { sz: 9, c: WN.putih }]], 64, 252, 592, 84);
+  _kaki_(sl, X, no, true);
+}
+function _bJadual_(sl, X, P, no) {
+  _latar_(sl, WN.latar);
+  _teks_(sl, 'Jadual pemantauan status penutupan', 22, 10, 640, 26, { sz: 16, b: true });
+  _teks_(sl, 'Bahagian ' + P.i + ' / ' + P.n + '  ·  Lajur "Tarikh siap" dan "Status" diisi oleh syarikat dan disahkan oleh ' + X.pengesahPendek, 22, 34, 660, 16, { sz: 7.5, c: WN.kelabu });
+  var hdr = ['NO.', 'PERKHIDMATAN', 'LOKASI', 'PENEMUAN', 'JENIS', 'TARIKH SASARAN', 'TARIKH SIAP', 'STATUS'], W = [28, 62, 96, 246, 48, 62, 62, 72];
+  var x0 = 22, y = 54, rh = 23, hh = 20;
+  var sel = function (txt, x, w, h, isi, o) {
+    var c = sl.insertShape(SlidesApp.ShapeType.RECTANGLE, x, y, w, h);
+    c.getFill().setSolidFill(isi); c.getBorder().getLineFill().setSolidFill('#C9CED8'); c.getBorder().setWeight(0.5);
+    c.getText().setText(txt || ' '); _gayaT_(c.getText().getTextStyle(), o);
+    c.getText().getParagraphStyle().setParagraphAlignment(o.tengah ? SlidesApp.ParagraphAlignment.CENTER : SlidesApp.ParagraphAlignment.START);
+    c.setContentAlignment(SlidesApp.ContentAlignment.MIDDLE);
+  };
+  var x = x0; hdr.forEach(function (h, j) { sel(h, x, W[j], hh, WN.navy, { sz: 6, b: true, c: WN.putih, tengah: true }); x += W[j]; });
+  y += hh;
+  P.items.forEach(function (f) {
+    var p = String(f.penemuan || ''); if (p.length > 95) p = p.slice(0, 93).replace(/\s+\S*$/, '') + '…';
+    var v = [String(f.no), f.perkhidmatan, f.lokasiN, p, f.kategori, _fdp_(X.sasaran), '', ''];
+    x = x0; v.forEach(function (z, j) { sel(z, x, W[j], rh, WN.putih, { sz: 6.5, b: j === 4, c: j === 4 ? _wKat_(f.kategori) : WN.teks, tengah: j !== 2 && j !== 3 }); x += W[j]; });
+    y += rh;
+  });
+  _kaki_(sl, X, no);
+}
+function _bPen_(sl, X, P, no) {
+  var f = P.f, g = P.g, hijau = SlidesApp.DashStyle.DASH;
+  _latar_(sl, WN.latar);
+  _kepalaPen_(sl, X, f, g);
+  _kotak_(sl, 20, 52, 222, 164, WN.putih, WN.garis);
+  _label_(sl, 'BUTIRAN PENEMUAN', 24, 57, 214);
+  var pj = (f.penemuan + f.cadangan).length > 380;
+  _kaya_(sl, [[f.penemuan + '\n', { sz: pj ? 7.5 : 8.5, b: true }], [f.cadangan ? '\nCADANGAN PEMBAIKAN\n' : '', { sz: 6, b: true, c: WN.kelabu }], [f.cadangan || '', { sz: pj ? 7 : 8 }]], 24, 70, 214, 144);
+  _kotak_(sl, 250, 52, 222, 164, WN.putih, WN.garis);
+  _label_(sl, 'GAMBAR SEMASA AUDIT', 254, 57, 214);
+  var ids = X.gb[f.id] || [];
+  if (ids.length) _gambarGrid_(sl, ids, 256, 72, 210, 138, 6); else _teks_(sl, 'Tiada gambar', 256, 130, 210, 20, { sz: 8, i: true, c: WN.kelabu, al: SlidesApp.ParagraphAlignment.CENTER });
+  var k3 = _kotak_(sl, 480, 52, 220, 164, WN.hijauM, WN.hijau); k3.getBorder().setDashStyle(hijau);
+  _label_(sl, 'GAMBAR SELEPAS PEMBAIKAN', 484, 57, 212, WN.hijau);
+  _teks_(sl, 'Diisi oleh syarikat:\nmasukkan gambar selepas pembaikan / penambahbaikan di sini', 490, 116, 200, 40, { sz: 7, i: true, c: WN.kelabu, al: SlidesApp.ParagraphAlignment.CENTER });
+  // Baris bawah
+  _kotak_(sl, 20, 224, 222, 152, WN.putih, WN.garis);
+  _label_(sl, 'TARIKH', 24, 229, 214);
+  _kaya_(sl, [['Tarikh penemuan\n', { sz: 6.5, c: WN.kelabu }], [_fdp_(X.a.tarikhMula) + '\n', { sz: 9.5, b: true }], ['Tempoh penutupan\n', { sz: 6.5, c: WN.kelabu }], [X.tempoh + ' hari\n', { sz: 9.5, b: true }],
+    ['Tarikh sasaran penutupan\n', { sz: 6.5, c: WN.kelabu }], [_fdp_(X.sasaran), { sz: 9.5, b: true }]], 24, 241, 214, 96);
+  _teks_(sl, 'Tarikh sebenar pembaikan / penambahbaikan', 24, 336, 214, 12, { sz: 6.5, c: WN.kelabu });
+  var tb = _kotak_(sl, 28, 350, 206, 20, null, WN.hijau, SlidesApp.ShapeType.RECTANGLE); tb.getBorder().setDashStyle(hijau);
+  var k5 = _kotak_(sl, 250, 224, 222, 152, WN.hijauM, WN.hijau); k5.getBorder().setDashStyle(hijau);
+  _label_(sl, 'MAKLUM BALAS SYARIKAT', 254, 229, 214, WN.hijau);
+  _teks_(sl, 'Tindakan pembaikan / penambahbaikan yang telah diambil:', 254, 242, 214, 14, { sz: 7, c: WN.teks });
+  [272, 290, 308, 326].forEach(function (y) { _garis_(sl, 260, y, 462, y, '#C9D3CE', 0.5); });
+  _teks_(sl, 'Nama & jawatan wakil syarikat:', 254, 354, 214, 14, { sz: 7, c: WN.teks });
+  _kotak_(sl, 480, 224, 220, 152, WN.putih, WN.navy).getBorder().setWeight(1.25);
+  _kaya_(sl, [['PENGESAHAN ' + X.pengesahPendek.toUpperCase() + '\n', { sz: 6.5, b: true, c: WN.navy }], [X.a.fasiliti, { sz: 7, c: WN.kelabu }]], 484, 229, 212, 26);
+  _teks_(sl, 'Status:', 486, 258, 40, 14, { sz: 7.5, b: true });
+  _kotak_(sl, 524, 261, 8, 8, WN.putih, WN.teks, SlidesApp.ShapeType.RECTANGLE); _teks_(sl, 'Ditutup', 533, 257, 50, 14, { sz: 7.5 });
+  _kotak_(sl, 590, 261, 8, 8, WN.putih, WN.teks, SlidesApp.ShapeType.RECTANGLE); _teks_(sl, 'Belum ditutup', 599, 257, 80, 14, { sz: 7.5 });
+  ['Nama', 'Jawatan', 'Tandatangan & cop', 'Tarikh'].forEach(function (l, i) { var y = 282 + i * 22; _teks_(sl, l, 486, y, 80, 14, { sz: 7, c: WN.kelabu }); _garis_(sl, 568, y + 13, 690, y + 13, WN.kelabu, 0.5); });
+  _kaki_(sl, X, no);
+}
+
+function _konteksSlaid_(a, t, M, G, jenis) {
+  var gb = {}; G.forEach(function (x) { (gb[x.penemuanId] = gb[x.penemuanId] || []).push(x.fileId); });
+  var f = a.fasa || {}, tempoh = +f.tempoh || +(a.surat && a.surat.tempoh) || 14;
+  var asas = (f.maklum && f.maklum.ok && f.maklum.tarikh) || a.tarikhAkhir || a.tarikhMula;
+  var psh = /PSH/i.test(t.kod);
+  return { a: a, t: t, M: M, gb: gb, tempoh: tempoh, sasaran: f.tarikhTutup || _tambahHari_(asas, tempoh),
+    pengesahPendek: psh ? 'Unit Kejuruteraan' : 'Pegawai Pemantau', pengesah: (psh ? 'Unit Kejuruteraan ' : 'Pegawai Pemantau ') + a.fasiliti,
+    kaki: jenis === 'borang' ? 'Borang Maklum Balas Penutupan  ·  Audit Teknikal ' + t.kod + ' ' + a.fasiliti + '  ·  ' + M.tarikh : 'Audit Teknikal ' + t.kod + '  ·  ' + a.fasiliti + '  ·  ' + M.tarikh };
+}
+function _halaman_(X, jenis) {
+  var M = X.M, P = [];
+  if (jenis === 'borang') {
+    P.push({ fn: _bCover_ });
+    var all = M.all.filter(function (f) { return !_isGood_(f.kategori); }), n = Math.ceil(all.length / 12);
+    for (var i = 0; i < n; i++) P.push({ fn: _bJadual_, items: all.slice(i * 12, i * 12 + 12), i: i + 1, n: n });
+    M.G.forEach(function (g) { g.items.forEach(function (f) { if (!_isGood_(f.kategori)) P.push({ fn: _bPen_, f: f, g: g }); }); });
+    return P;
+  }
+  P.push({ fn: _sCover_ }, { fn: _sRingkasan_ });
+  M.G.forEach(function (g) { P.push({ fn: _sServis_, g: g }); g.items.forEach(function (f) { P.push({ fn: _sPen_, f: f, g: g }); }); });
+  if (M.pri.length) P.push({ fn: _sSenarai_, tajuk: 'Penemuan keutamaan tinggi', baris: M.pri.slice(0, 12).map(function (f) { return 'No. ' + f.no + ' (' + f.perkhidmatan + ', ' + f.lokasiN + '): ' + f.penemuan; }), sz: M.pri.length > 8 ? 8 : 9.5 });
+  P.push({ fn: _sSenarai_, tajuk: 'Kesimpulan dan syor', baris: M.syor, nombor: true, sz: M.syor.length > 6 ? 9 : 10.5 });
+  return P;
+}
+// Jana pembentangan (jenis = 'slaid') atau borang maklum balas (jenis = 'borang') sebagai Google Slides.
+// Dijana berperingkat: setiap panggilan berhenti selepas ~4 minit dan memulangkan "seterusnya" untuk disambung.
+function janaSlaid(token, auditId, jenis, mula) {
+  try {
+    var u = _session_(token), t0 = Date.now();
+    jenis = jenis === 'borang' ? 'borang' : 'slaid'; mula = +mula || 0;
+    var row = _cariBaris_(TAB.audit, auditId); if (!row) return { ok: false, message: 'Audit tidak dijumpai.' };
+    var a = _auditObj_(_rows_(TAB.audit).filter(function (r) { return r._row === row; })[0]);
+    var t = _jenis_(a.jenis), F = _penemuanAudit_(auditId);
+    if (!F.length) return { ok: false, message: 'Belum ada penemuan.' };
+    var M = _model_(a, F, t), X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), jenis), P = _halaman_(X, jenis);
+    var col = jenis === 'slaid' ? 20 : 21, sh = _tab_(TAB.audit), id = String(sh.getRange(row, col).getValue() || ''), pr = null, lama = [];
+    var nama = (jenis === 'slaid' ? 'Pembentangan Audit Teknikal ' : 'Borang Maklum Balas Penutupan Penemuan ') + t.kod + ' ' + a.fasiliti;
+    if (mula === 0) {
+      if (id) { try { pr = SlidesApp.openById(id); } catch (e) { pr = null; } }
+      if (!pr) { pr = SlidesApp.create(nama); id = pr.getId(); try { DriveApp.getFileById(id).moveTo(_folderAudit_(a.id, row)); } catch (e) {} sh.getRange(row, col).setValue(id); }
+      else pr.setName(nama);
+      lama = pr.getSlides();
+    } else pr = SlidesApp.openById(id);
+    var i = mula;
+    for (; i < P.length; i++) {
+      if (i > mula && Date.now() - t0 > 230000) break;
+      var sl = pr.appendSlide(SlidesApp.PredefinedLayout.BLANK);
+      P[i].fn(sl, X, P[i], i + 1);
+      if (lama.length) { lama.forEach(function (s) { s.remove(); }); lama = []; }
+    }
+    pr.saveAndClose();
+    var siap = i >= P.length;
+    if (siap) _log_(u.emel, auditId, jenis === 'slaid' ? 'Jana pembentangan' : 'Jana borang maklum balas', P.length + ' slaid');
+    var b = 'https://docs.google.com/presentation/d/' + id;
+    return { ok: true, id: id, selesai: siap, seterusnya: i, jumlah: P.length, url: b + '/edit', pptx: b + '/export/pptx', pdf: b + '/export/pdf' };
   } catch (e) { return _err_(e); }
 }

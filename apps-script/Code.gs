@@ -26,8 +26,8 @@ var TAB = {
   audit: 'Audit', penemuan: 'Penemuan', gambar: 'Gambar', jenis: 'Jenis_Audit',
   pustaka: 'Pustaka_Penemuan', pengguna: 'Senarai_Pengguna', tetapan: 'Tetapan', log: 'Log'
 };
-var AUDIT_COLS = ['ID', 'Jenis', 'Tajuk', 'Fasiliti', 'Daerah', 'Tarikh Mula', 'Tarikh Akhir', 'Skop', 'Status', 'Pasukan', 'Syor', 'Surat (JSON)', 'Dicipta Oleh', 'Dicipta', 'Dikemaskini', 'Folder ID', 'Laporan Doc ID', 'Surat Doc ID'];
-var PEN_COLS = ['ID', 'Audit ID', 'Perkhidmatan', 'Lokasi', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Keutamaan', 'Status Tindakan', 'Pemeriksa', 'Emel', 'Dicipta (ms)', 'Dikemaskini', 'Rekod'];
+var AUDIT_COLS = ['ID', 'Jenis', 'Tajuk', 'Fasiliti', 'Daerah', 'Tarikh Mula', 'Tarikh Akhir', 'Skop', 'Status', 'Pasukan', 'Syor', 'Surat (JSON)', 'Dicipta Oleh', 'Dicipta', 'Dikemaskini', 'Folder ID', 'Laporan Doc ID', 'Surat Doc ID', 'Fasa (JSON)', 'Slaid ID', 'Borang ID'];
+var PEN_COLS = ['ID', 'Audit ID', 'Perkhidmatan', 'Lokasi', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Keutamaan', 'Status Tindakan', 'Pemeriksa', 'Emel', 'Dicipta (ms)', 'Dikemaskini', 'Rekod', 'Tarikh Siap'];
 var GAMBAR_COLS = ['ID', 'Penemuan ID', 'Audit ID', 'File ID', 'Lakaran', 'Emel', 'Masa', 'Rekod'];
 var JENIS_COLS = ['ID', 'Kod', 'Nama', 'Perkhidmatan', 'Kategori', 'Deduction', 'Syarikat', 'Alamat', 'UP', 'Kontrak', 'Wakil', 'SK', 'Aktif'];
 var PUSTAKA_COLS = ['ID', 'Jenis', 'Perkhidmatan', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Kegunaan', 'Sumber'];
@@ -311,16 +311,18 @@ function _jenisSemua_() {
 }
 function _auditObj_(r) {
   var surat = {}; try { surat = JSON.parse(_s_(r['Surat (JSON)']) || '{}'); } catch (e) {}
+  var fasa = {}; try { fasa = JSON.parse(_s_(r['Fasa (JSON)']) || '{}'); } catch (e) {}
   return { id: _s_(r.ID), jenis: _s_(r.Jenis), tajuk: _s_(r.Tajuk), fasiliti: _s_(r.Fasiliti), daerah: _s_(r.Daerah),
     tarikhMula: _s_(r['Tarikh Mula']), tarikhAkhir: _s_(r['Tarikh Akhir']), skop: _s_(r.Skop).split(',').map(function (s) { return s.trim(); }).filter(String),
     status: _s_(r.Status) || 'Aktif', pasukan: _s_(r.Pasukan), syor: _s_(r.Syor), surat: surat, olehEmel: _s_(r['Dicipta Oleh']),
-    dicipta: _s_(r.Dicipta), dikemaskini: _s_(r.Dikemaskini), folderId: _s_(r['Folder ID']), laporanDocId: _s_(r['Laporan Doc ID']), suratDocId: _s_(r['Surat Doc ID']) };
+    dicipta: _s_(r.Dicipta), dikemaskini: _s_(r.Dikemaskini), folderId: _s_(r['Folder ID']), laporanDocId: _s_(r['Laporan Doc ID']), suratDocId: _s_(r['Surat Doc ID']),
+    fasa: fasa, slaidId: _s_(r['Slaid ID']), borangId: _s_(r['Borang ID']) };
 }
 function _penObj_(r) {
   return { id: _s_(r.ID), auditId: _s_(r['Audit ID']), perkhidmatan: _s_(r.Perkhidmatan), lokasi: _s_(r.Lokasi), kategori: _s_(r.Kategori),
     penemuan: _s_(r.Penemuan), implikasi: _s_(r.Implikasi), cadangan: _s_(r['Cadangan Pembaikan']), deduction: _s_(r['Cadangan Deduction']),
     tema: _s_(r.Tema), keutamaan: _s_(r.Keutamaan) === 'Ya', status: _s_(r['Status Tindakan']) || 'Terbuka', auditor: _s_(r.Pemeriksa),
-    emel: _s_(r.Emel), createdAt: +r['Dicipta (ms)'] || 0, dikemaskini: _s_(r.Dikemaskini), rekod: _s_(r.Rekod) };
+    emel: _s_(r.Emel), createdAt: +r['Dicipta (ms)'] || 0, dikemaskini: _s_(r.Dikemaskini), rekod: _s_(r.Rekod), tarikhSiap: _s_(r['Tarikh Siap']) };
 }
 function _penemuanAudit_(auditId) {
   return _rows_(TAB.penemuan).filter(function (r) { return _s_(r['Audit ID']) === auditId && _s_(r.Rekod) !== 'Dipadam'; }).map(_penObj_);
@@ -333,8 +335,13 @@ function _ringkasSemua_() {
   var out = {};
   _rows_(TAB.penemuan).forEach(function (r) {
     if (_s_(r.Rekod) === 'Dipadam') return;
-    var a = _s_(r['Audit ID']), k = _s_(r.Kategori), o = out[a] || (out[a] = { ncr: 0, teg: 0, good: 0, jum: 0, selesai: 0 });
-    if (_isGood_(k)) o.good++; else { o.jum++; if (_isNcr_(k)) o.ncr++; else o.teg++; if (_s_(r['Status Tindakan']) === 'Selesai') o.selesai++; }
+    var a = _s_(r['Audit ID']), k = _s_(r.Kategori), o = out[a] || (out[a] = { ncr: 0, teg: 0, good: 0, jum: 0, selesai: 0, ncrBuka: 0, siapAkhir: '' });
+    if (_isGood_(k)) o.good++;
+    else {
+      o.jum++; var sel = _s_(r['Status Tindakan']) === 'Selesai';
+      if (_isNcr_(k)) { o.ncr++; if (!sel) o.ncrBuka++; } else o.teg++;
+      if (sel) { o.selesai++; var ts = _s_(r['Tarikh Siap']); if (ts > o.siapAkhir) o.siapAkhir = ts; }
+    }
   });
   return out;
 }
@@ -344,9 +351,10 @@ function _isGood_(k) { return /good|amalan baik/i.test(k); }
 function getBootstrap(token) {
   try {
     var u = _session_(token);
+    _skema_();
     var ring = _ringkasSemua_();
     var audits = _rows_(TAB.audit).filter(function (r) { return _s_(r.Status) !== 'Dipadam'; }).map(function (r) {
-      var a = _auditObj_(r); a.ringkasan = ring[a.id] || { ncr: 0, teg: 0, good: 0, jum: 0, selesai: 0 }; return a;
+      var a = _auditObj_(r); a.ringkasan = ring[a.id] || { ncr: 0, teg: 0, good: 0, jum: 0, selesai: 0, ncrBuka: 0, siapAkhir: '' }; return a;
     });
     var tet = _tetapan_();
     var out = { ok: true, user: { emel: u.emel, nama: u.nama, peranan: u.peranan, jawatan: u.jawatan, adaKataLaluan: u.adaKataLaluan },
@@ -354,7 +362,9 @@ function getBootstrap(token) {
       jenis: _jenisSemua_(), audits: audits,
       tetapan: { nama: tet.nama || '', jawatan: tet.jawatan || JAWATAN_LALAI, kepala: tet.kepala || KEPALA_LALAI,
         adaTandatangan: !!tet.tandatanganId, adaCop: !!tet.copId, adaLogo: !!tet.logoId,
-        lakaranTandatangan: tet.lakaranTandatangan || '', lakaranCop: tet.lakaranCop || '', lakaranLogo: tet.lakaranLogo || '' },
+        lakaranTandatangan: tet.lakaranTandatangan || '', lakaranCop: tet.lakaranCop || '', lakaranLogo: tet.lakaranLogo || '',
+        peringatan: tet.peringatan === 'Ya' },
+      kenalan: _kenalan_(),
       pustaka: _pustakaSemua_() };
     if (u.peranan === 'Admin') out.pengguna = _penggunaSemua_();
     return out;
@@ -407,9 +417,10 @@ function saveAudit(token, d) {
 function saveAuditMedan(token, id, medan, nilai) {
   return _kunci_(function () {
     var u = _session_(token); _bolehTulis_(u);
-    var col = { pasukan: 10, syor: 11, surat: 12, status: 9 }[medan];
+    var col = { pasukan: 10, syor: 11, surat: 12, status: 9, fasa: 19 }[medan];
     if (!col) return { ok: false, message: 'Medan tidak sah.' };
     var row = _cariBaris_(TAB.audit, id); if (!row) return { ok: false, message: 'Audit tidak dijumpai.' };
+    if (medan === 'fasa') return _simpanFasa_(row, nilai, u);
     var v = medan === 'surat' ? JSON.stringify(nilai || {}) : String(nilai || '');
     if (medan === 'status' && ['Aktif', 'Selesai'].indexOf(v) < 0) return { ok: false, message: 'Status tidak sah.' };
     var sh = _tab_(TAB.audit);
@@ -465,6 +476,7 @@ function setStatusPenemuan(token, id, status) {
     var row = _cariBaris_(TAB.penemuan, id); if (!row) return { ok: false, message: 'Penemuan tidak dijumpai.' };
     _tab_(TAB.penemuan).getRange(row, 12).setValue(status === 'Selesai' ? 'Selesai' : 'Terbuka');
     _tab_(TAB.penemuan).getRange(row, 16).setValue(_now_());
+    _tab_(TAB.penemuan).getRange(row, 18).setValue(status === 'Selesai' ? _txt_(_hariIni_()) : '');
     return { ok: true };
   });
 }
@@ -718,5 +730,164 @@ function janaKataLaluan(token, emel) {
     _clearUserCache_(emel);
     _log_(u.emel, '', 'Jana kata laluan', emel);
     return { ok: true, temp: temp };
+  });
+}
+
+/* ======================= SKEMA, FASA & PENUTUPAN ======================= */
+
+// Tambah lajur baharu pada Sheet sedia ada (sekali sahaja).
+function _skema_() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('SKEMA') === '2') return;
+  [[TAB.audit, AUDIT_COLS], [TAB.penemuan, PEN_COLS]].forEach(function (x) {
+    var sh = _tab_(x[0]), n = sh.getLastColumn();
+    if (n < x[1].length) sh.getRange(1, n + 1, 1, x[1].length - n).setValues([x[1].slice(n)]).setFontWeight('bold').setBackground('#0B3B3C').setFontColor('#ffffff');
+  });
+  p.setProperty('SKEMA', '2');
+}
+function _hariIni_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function _tambahHari_(s, n) {
+  var p = String(s || '').split('-').map(Number); if (!p[0]) return '';
+  var d = new Date(p[0], p[1] - 1, p[2] + (+n || 0));
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+function _bezaHari_(s) {
+  var p = String(s || '').split('-').map(Number); if (!p[0]) return null;
+  var t = _hariIni_().split('-').map(Number);
+  return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(t[0], t[1] - 1, t[2])) / 86400000);
+}
+var FASA_KUNCI = ['audit', 'analisa', 'maklum', 'tutup'];
+function _tarikhSah_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : ''; }
+// Simpan medan fasa yang boleh diubah secara manual: tanda selesai, tarikh, tempoh dan tarikh tutup.
+function _simpanFasa_(row, nilai, u) {
+  var sh = _tab_(TAB.audit), lama = {};
+  try { lama = JSON.parse(String(sh.getRange(row, 19).getValue() || '{}')); } catch (e) {}
+  var n = nilai || {};
+  FASA_KUNCI.forEach(function (k) {
+    if (!n[k]) return;
+    if (n[k].batal) { lama[k] = { ok: false, batal: true }; return; }
+    var o = lama[k] || {};
+    o.ok = true; o.manual = true; delete o.batal;
+    if (n[k].tarikh !== undefined) o.tarikh = _tarikhSah_(n[k].tarikh) || _hariIni_();
+    lama[k] = o;
+  });
+  if (n.tempoh !== undefined) lama.tempoh = Math.max(1, Math.min(365, +n.tempoh || 14));
+  if (n.tarikhTutup !== undefined) lama.tarikhTutup = _tarikhSah_(n.tarikhTutup);
+  sh.getRange(row, 19).setValue(JSON.stringify(lama));
+  sh.getRange(row, 15).setValue(_now_());
+  _log_(u.emel, String(sh.getRange(row, 1).getValue()), 'Kemaskini fasa', '');
+  return { ok: true, fasa: lama };
+}
+// Tanda fasa secara automatik (contohnya selepas laporan dijana atau emel dihantar).
+function _setFasa_(row, fn) {
+  var sh = _tab_(TAB.audit), f = {};
+  try { f = JSON.parse(String(sh.getRange(row, 19).getValue() || '{}')); } catch (e) {}
+  fn(f);
+  sh.getRange(row, 19).setValue(JSON.stringify(f));
+  return f;
+}
+
+/* ======================= KENALAN & EMEL ======================= */
+
+var RE_EMEL = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[a-z]{2,}$/i;
+function _kenalan_() {
+  try { var k = JSON.parse(_tetapan_().kenalan || '[]'); return Array.isArray(k) ? k : []; } catch (e) { return []; }
+}
+function _simpanKenalan_(senarai, jenis, namaMap) {
+  var k = _kenalan_(), ada = {};
+  k.forEach(function (x) { ada[x.emel] = x; });
+  senarai.forEach(function (e) { if (!ada[e]) { var o = { emel: e, nama: (namaMap && namaMap[e]) || '', jenis: jenis }; k.push(o); ada[e] = o; } });
+  _setTetapan_('kenalan', JSON.stringify(k.slice(-200)));
+}
+function padamKenalan(token, emel) {
+  return _kunci_(function () {
+    var u = _session_(token); _bolehTulis_(u);
+    var e = String(emel || '').toLowerCase();
+    _setTetapan_('kenalan', JSON.stringify(_kenalan_().filter(function (x) { return x.emel !== e; })));
+    return { ok: true };
+  });
+}
+function _eksportPptx_(id) {
+  var r = UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + id + '/export/pptx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Gagal menukar borang kepada PowerPoint (' + r.getResponseCode() + ').');
+  return r.getBlob();
+}
+// Hantar surat, laporan dan borang kepada syarikat. Emel dihantar daripada akaun pemilik sistem.
+function hantarEmel(token, auditId, d) {
+  try {
+    var u = _session_(token); _bolehTulis_(u);
+    var row = _cariBaris_(TAB.audit, auditId); if (!row) return { ok: false, message: 'Audit tidak dijumpai.' };
+    var a = _auditObj_(_rows_(TAB.audit).filter(function (r) { return r._row === row; })[0]), t = _jenis_(a.jenis);
+    var bersih = function (L) { return (L || []).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(String).filter(function (x, i, A) { return A.indexOf(x) === i; }); };
+    var ke = bersih(d.ke), cc = bersih(d.cc).filter(function (x) { return ke.indexOf(x) < 0; });
+    if (!ke.length) return { ok: false, message: 'Pilih sekurang-kurangnya satu penerima.' };
+    var salah = ke.concat(cc).filter(function (x) { return !RE_EMEL.test(x); });
+    if (salah.length) return { ok: false, message: 'Alamat emel tidak sah: ' + salah.join(', ') };
+    if (ke.length + cc.length > 30) return { ok: false, message: 'Terlalu ramai penerima (maksimum 30).' };
+    var subjek = String(d.subjek || '').trim(), isi = String(d.isi || '').trim();
+    if (!subjek || !isi) return { ok: false, message: 'Sila isi subjek dan kandungan emel.' };
+    var L = d.lampiran || {}, lamp = [], nm = t.kod + ' ' + a.fasiliti;
+    var pdf = function (id, nama) { return DriveApp.getFileById(id).getAs('application/pdf').setName(nama + '.pdf'); };
+    if (L.surat) { if (!a.suratDocId) return { ok: false, message: 'Surat belum dijana.' }; lamp.push(pdf(a.suratDocId, 'Surat Laporan Pemeriksaan Teknikal ' + nm)); }
+    if (L.laporan) { if (!a.laporanDocId) return { ok: false, message: 'Laporan belum dijana.' }; lamp.push(pdf(a.laporanDocId, 'Laporan Audit Teknikal ' + nm)); }
+    if (L.borang) { if (!a.borangId) return { ok: false, message: 'Borang maklum balas belum dijana.' }; lamp.push(_eksportPptx_(a.borangId).setName('Borang Maklum Balas Penutupan Penemuan ' + nm + '.pptx')); }
+    if (L.slaid) { if (!a.slaidId) return { ok: false, message: 'Pembentangan belum dijana.' }; lamp.push(pdf(a.slaidId, 'Pembentangan Audit Teknikal ' + nm)); }
+    var saiz = lamp.reduce(function (s, b) { return s + b.getBytes().length; }, 0);
+    if (saiz > 24 * 1024 * 1024) return { ok: false, message: 'Jumlah lampiran ' + Math.round(saiz / 1048576) + ' MB melebihi had emel 24 MB. Buang satu lampiran (contohnya pembentangan) dan cuba lagi.' };
+    var html = isi.split('\n').map(function (l) { return l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }).join('<br>');
+    var o = { to: ke.join(','), subject: subjek, body: isi, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + html + '</div>', name: u.nama || APP_NAME, replyTo: u.emel, attachments: lamp };
+    if (cc.length) o.cc = cc.join(',');
+    MailApp.sendEmail(o);
+    var hari = _hariIni_();
+    var f = _setFasa_(row, function (f) {
+      f.maklum = { ok: true, auto: true, tarikh: hari, manual: false };
+      f.emel = (f.emel || []).concat([{ masa: _now_(), oleh: u.emel, ke: ke, cc: cc, subjek: subjek, lampiran: Object.keys(L).filter(function (k) { return L[k]; }) }]).slice(-10);
+      if (!f.tempoh) f.tempoh = +(a.surat && a.surat.tempoh) || 14;
+      if (!f.tarikhTutup) f.tarikhTutup = _tambahHari_(hari, f.tempoh);
+    });
+    _simpanKenalan_(ke, 'syarikat', d.nama); _simpanKenalan_(cc, 'pegawai', d.nama);
+    _log_(u.emel, auditId, 'Hantar emel', ke.concat(cc).join(', '));
+    return { ok: true, fasa: f, baki: MailApp.getRemainingDailyQuota() };
+  } catch (e) { return _err_(e); }
+}
+
+/* ======================= PERINGATAN HARIAN ======================= */
+
+function setPeringatan(token, on) {
+  return _kunci_(function () {
+    var u = _session_(token); _hanyaAdmin_(u);
+    ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'peringatanHarian') ScriptApp.deleteTrigger(tr); });
+    if (on) ScriptApp.newTrigger('peringatanHarian').timeBased().everyDays(1).atHour(8).inTimezone('Asia/Kuala_Lumpur').create();
+    _setTetapan_('peringatan', on ? 'Ya' : '');
+    _log_(u.emel, '', on ? 'Hidupkan peringatan' : 'Matikan peringatan', '');
+    return { ok: true };
+  });
+}
+// Senarai audit yang sudah dimaklumkan tetapi belum ditutup, dengan baki hari ke tarikh tutup.
+function _pantauTutup_() {
+  var ring = _ringkasSemua_(), out = [];
+  _rows_(TAB.audit).forEach(function (r) {
+    var a = _auditObj_(r); if (a.status === 'Dipadam' || a.status === 'Selesai') return;
+    var g = ring[a.id] || { jum: 0, selesai: 0, ncrBuka: 0 }, f = a.fasa || {};
+    if (!(f.maklum && f.maklum.ok) || (f.tutup && f.tutup.ok) || !g.jum || g.selesai >= g.jum) return;
+    var tt = f.tarikhTutup || _tambahHari_(f.maklum.tarikh, f.tempoh || 14);
+    out.push({ a: a, buka: g.jum - g.selesai, ncrBuka: g.ncrBuka, tarikhTutup: tt, hari: _bezaHari_(tt) });
+  });
+  return out;
+}
+function peringatanHarian(e) {
+  if (!e || !e.triggerUid || !ScriptApp.getProjectTriggers().some(function (t) { return t.getUniqueId() === e.triggerUid; })) return;
+  var L = _pantauTutup_().filter(function (x) { return x.hari !== null && x.hari <= 3; });
+  if (!L.length) return;
+  var admin = _rows_(TAB.pengguna).filter(function (r) { return _s_(r.Peranan) === 'Admin' && _s_(r.Aktif) !== 'Tidak'; }).map(function (r) { return _s_(r.Emel).toLowerCase(); });
+  var per = {};
+  L.forEach(function (x) { admin.concat([x.a.olehEmel]).forEach(function (m) { if (!RE_EMEL.test(m)) return; (per[m] = per[m] || []).indexOf(x) < 0 && per[m].push(x); }); });
+  Object.keys(per).forEach(function (m) {
+    var baris = per[m].sort(function (p, q) { return p.hari - q.hari; }).map(function (x) {
+      var st = x.hari < 0 ? 'LEWAT ' + (-x.hari) + ' hari' : x.hari === 0 ? 'TAMAT HARI INI' : x.hari + ' hari lagi';
+      return '- ' + x.a.fasiliti + ' (' + x.a.jenis + '): ' + x.buka + ' penemuan belum ditutup (' + x.ncrBuka + ' NCR). Tarikh tutup ' + _fd_(x.tarikhTutup) + ', ' + st + '.';
+    });
+    MailApp.sendEmail({ to: m, name: APP_NAME, subject: '[SEMAK] Peringatan penutupan NCR: ' + per[m].length + ' audit perlu perhatian',
+      body: 'Assalamualaikum dan salam sejahtera,\n\nAudit berikut menghampiri atau telah melepasi tarikh tutup penemuan:\n\n' + baris.join('\n') + '\n\nSila semak status penutupan dalam SEMAK: ' + LAUNCHER_URL + '\n\nEmel ini dijana secara automatik oleh SEMAK.' });
   });
 }
