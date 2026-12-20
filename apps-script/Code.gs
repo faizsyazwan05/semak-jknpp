@@ -678,6 +678,23 @@ function savePengguna(token, d) {
     return { ok: true, message: 'Pengguna ditambah. Pengguna MOH boleh terus log masuk dengan akaun Google.' };
   });
 }
+function padamPengguna(token, emel) {
+  return _kunci_(function () {
+    var u = _session_(token); _hanyaAdmin_(u);
+    emel = String(emel || '').trim().toLowerCase();
+    if (emel === u.emel) return { ok: false, message: 'Anda tidak boleh memadam akaun anda sendiri.' };
+    var x = _findUser_(emel); if (!x) return { ok: false, message: 'Pengguna tidak dijumpai.' };
+    if (x.peranan === 'Admin' && _penggunaSemua_().filter(function (p) { return p.peranan === 'Admin' && p.aktif; }).length <= 1) return { ok: false, message: 'Sekurang-kurangnya seorang Admin aktif mesti ada.' };
+    _tab_(TAB.pengguna).deleteRow(x.row);
+    _clearUserCache_(emel);
+    var props = PropertiesService.getScriptProperties(), all = props.getProperties(), cache = CacheService.getScriptCache();
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('s_') === 0) { try { if (JSON.parse(all[k]).emel === emel) { props.deleteProperty(k); cache.remove(k); } } catch (e) {} }
+    });
+    _log_(u.emel, '', 'Padam pengguna', emel);
+    return { ok: true, message: 'Pengguna ' + emel + ' dipadam. Akses ke SEMAK ditarik balik serta-merta.' };
+  });
+}
 function janaKataLaluan(token, emel) {
   return _kunci_(function () {
     var u = _session_(token); _hanyaAdmin_(u);

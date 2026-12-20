@@ -992,8 +992,9 @@ function vPengguna() {
   topBtn('<button class="btn p">' + ic(IC.plus) + 'Tambah pengguna</button>', function () { borangPengguna(); });
   $('page').innerHTML = '<p class="mut" style="margin-top:0"><b>Admin</b>: semua akses. <b>Auditor</b>: cipta audit dan rekod penemuan. <b>Pemantau</b>: lihat sahaja. Pengguna MOH log masuk terus dengan akaun Google selepas didaftarkan.</p>' +
     '<div class="card"><div class="tw"><table class="t"><tr><th>Nama</th><th>Emel</th><th>Peranan</th><th>Status</th><th></th></tr>' +
-    S.pengguna.map(function (u, i) { return '<tr><td>' + esc(u.nama) + '<div class="small mut">' + esc(u.jawatan) + '</div></td><td>' + esc(u.emel) + '</td><td>' + esc(u.peranan) + '</td><td>' + (u.aktif ? '<span class="pill done">Aktif</span>' : '<span class="pill o">Tidak aktif</span>') + '</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-u="' + i + '">Ubah</button> <button class="btn sm g" data-k="' + i + '">Jana kata laluan</button></td></tr>'; }).join('') + '</table></div></div>';
+    S.pengguna.map(function (u, i) { return '<tr><td>' + esc(u.nama) + '<div class="small mut">' + esc(u.jawatan) + '</div></td><td>' + esc(u.emel) + '</td><td>' + esc(u.peranan) + '</td><td>' + (u.aktif ? '<span class="pill done">Aktif</span>' : '<span class="pill o">Tidak aktif</span>') + '</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-u="' + i + '">Ubah</button> <button class="btn sm g" data-k="' + i + '">Jana kata laluan</button>' + (u.emel !== (S.user && S.user.emel) ? ' <button class="btn sm d" data-x="' + i + '">Padam</button>' : '') + '</td></tr>'; }).join('') + '</table></div></div>';
   $('page').querySelectorAll('[data-u]').forEach(function (b) { b.onclick = function () { borangPengguna(S.pengguna[+b.dataset.u]); }; });
+  $('page').querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { padamPenggunaUI(S.pengguna[+b.dataset.x]); }; });
   $('page').querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () {
     var u = S.pengguna[+b.dataset.k]; b.disabled = true;
     run('janaKataLaluan', S.token, u.emel).then(function (r) {
@@ -1001,6 +1002,15 @@ function vPengguna() {
       modal('<div class="mh"><h3>Kata laluan sementara</h3></div><div class="mb"><p style="margin-top:0">Berikan kata laluan ini kepada <b>' + esc(u.emel) + '</b>. Ia hanya dipaparkan sekali.</p><div class="in" style="font-family:monospace;font-size:18px;letter-spacing:.08em;user-select:all">' + esc(r.temp) + '</div></div><div class="mf"><button class="btn p" onclick="closeModal()">Tutup</button></div>', '420px');
     });
   }; });
+}
+function padamPenggunaUI(u) {
+  modal('<div class="mh"><h3>Padam pengguna ini?</h3></div><div class="mb"><p style="margin:0"><b>' + esc(u.nama) + '</b> (' + esc(u.emel) + ') akan dibuang daripada senarai dan tidak lagi boleh log masuk ke SEMAK. Audit dan penemuan yang direkodkannya kekal. Untuk menyekat sementara sahaja, guna "Ubah" dan nyahtanda "Aktif".</p><div class="err" id="xErr"></div></div><div class="mf"><button class="btn" onclick="closeModal()">Batal</button><button class="btn d" id="xOk">Padam pengguna</button></div>', '460px');
+  $('xOk').onclick = function () {
+    var b = this; b.disabled = true;
+    run('padamPengguna', S.token, u.emel).then(function (r) {
+      if (!r.ok) { b.disabled = false; $('xErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(vPengguna);
+    });
+  };
 }
 function borangPengguna(u) {
   u = u || { peranan: 'Auditor', aktif: true };
