@@ -354,6 +354,30 @@ function lakaranDari(img, mime) {
   for (var i = 0; i < s.length; i++) { var d = kanvas(img, s[i], mime, q[i], mime === 'image/jpeg'); if (d.length <= 44000) return d; }
   return kanvas(img, 100, 'image/jpeg', 0.4, true);
 }
+// Gambar yang belum ada lakaran (contohnya diimport) dijana di pelayar dan disimpan, satu demi satu.
+var lakaranQ = [], lakaranJalan = false;
+function isiLakaran(el) {
+  el.querySelectorAll('img[data-g]').forEach(function (im) { if (!im.getAttribute('src')) { im.style.background = 'var(--line)'; lakaranQ.push(im); } });
+  if (lakaranJalan) return;
+  lakaranJalan = true;
+  (function seterus() {
+    var im = lakaranQ.shift(); if (!im) { lakaranJalan = false; return; }
+    if (im.getAttribute('src')) return seterus();
+    run('getGambar', S.token, im.dataset.g).then(function (r) {
+      if (!r.ok) return seterus();
+      var img = new Image();
+      img.onload = function () {
+        var lak = lakaranDari(img, 'image/jpeg');
+        document.querySelectorAll('img[data-g="' + im.dataset.g + '"]').forEach(function (x) { x.src = lak; });
+        if (S.audit && S.audit.penemuan) S.audit.penemuan.forEach(function (f) { (f.gambar || []).forEach(function (g) { if (g.id === im.dataset.g) g.t = lak; }); });
+        if (bolehTulis()) run('simpanLakaran', S.token, im.dataset.g, lak);
+        seterus();
+      };
+      img.onerror = seterus;
+      img.src = 'data:' + r.mime + ';base64,' + r.data;
+    });
+  })();
+}
 function sediaGambar(file) {
   return bacaFail(file).then(muatImej).then(function (img) {
     var full = kanvas(img, 1600, 'image/jpeg', 0.82, true);
@@ -617,7 +641,7 @@ function tPenemuan() {
     $('plist').querySelectorAll('[data-ed]').forEach(function (b) { b.onclick = function () { borangPenemuan(cari(b.dataset.ed)); }; });
     $('plist').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { padamPenemuan(cari(b.dataset.del)); }; });
     $('plist').querySelectorAll('[data-st]').forEach(function (b) { b.onclick = function () { tukarStatus(cari(b.dataset.st), b); }; });
-    $('plist').querySelectorAll('img[data-g]').forEach(function (im) { im.onclick = function () { lihatGambar(im.dataset.g, im.src); }; });
+    $('plist').querySelectorAll('img[data-g]').forEach(function (im) { im.onclick = function () { lihatGambar(im.dataset.g, im.src); }; }); isiLakaran($('plist'));
   }
   function cari(id) { for (var i = 0; i < F.length; i++) if (F[i].id === id) return F[i]; }
   $('pq').oninput = function () { f.q = this.value; lukis(); };

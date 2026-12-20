@@ -516,6 +516,20 @@ function uploadGambar(token, d) {
     return { ok: true, id: id };
   } catch (e) { return _err_(e); }
 }
+function simpanLakaran(token, id, lak) {
+  try {
+    var u = _session_(token); _bolehTulis_(u);
+    lak = String(lak || '');
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(lak) || lak.length > 45000) return { ok: false, message: 'Lakaran tidak sah.' };
+    var sh = _tab_(TAB.gambar), n = sh.getLastRow(); if (n < 2) return { ok: false };
+    var ids = sh.getRange(2, 1, n - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) {
+      if (!String(sh.getRange(i + 2, 5).getValue())) sh.getRange(i + 2, 5).setValue(lak);
+      return { ok: true };
+    }
+    return { ok: false, message: 'Gambar tidak dijumpai.' };
+  } catch (e) { return _err_(e); }
+}
 function _folderAudit_(auditId, row) {
   var sh = _tab_(TAB.audit), fid = String(sh.getRange(row, 16).getValue() || '');
   if (fid) { try { return DriveApp.getFolderById(fid); } catch (e) {} }
