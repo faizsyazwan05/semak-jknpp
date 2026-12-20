@@ -316,14 +316,20 @@ function janaLaporan(token, auditId) {
     _p_(b, 'MAKLUMAT PENEMUAN TERPERINCI', { b: true, sz: 11, after: 8 });
     var W = [80, 235, 190];
     M.G.forEach(function (g, gi) {
-      var rows = [['PERKHIDMATAN: ' + g.nama.toUpperCase(), '', ''], ['KAWASAN / SKOP / ISU', 'PEMERHATIAN & KOMEN', 'GAMBAR (JIKA ADA)']];
+      // Baris emas nama perkhidmatan: jadual satu sel selebar jadual (sel bergabung tidak dipaparkan dengan betul dalam PDF/Word).
+      var te = b.appendTable([['PERKHIDMATAN: ' + g.nama.toUpperCase()]]);
+      te.setBorderWidth(0.75).setBorderColor('#000000');
+      var ce = te.getRow(0).getCell(0);
+      ce.setWidth(W[0] + W[1] + W[2]).setBackgroundColor(WARNA_JUMLAH).setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(5);
+      ce.editAsText().setFontFamily('Arial').setFontSize(9.5).setBold(true);
+      var sela = b.appendParagraph(''); sela.setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(0.5); sela.editAsText().setFontSize(1);
+      var rows = [['KAWASAN / SKOP / ISU', 'PEMERHATIAN & KOMEN', 'GAMBAR (JIKA ADA)']];
       g.items.forEach(function (f) { rows.push([f.lokasiN, _baris3_(f, t), '']); });
-      var tb = _jadual_(b, rows, { hdr: 2, emas: 0, w: W });
-      try { var r0 = tb.getRow(0); r0.getCell(2).merge(); r0.getCell(1).merge(); r0.getCell(0).getChild(0).asParagraph().setAlignment(AL.LEFT); } catch (e) {}
-      for (var i = 2; i < rows.length; i++) tb.getRow(i).getCell(0).editAsText().setBold(true);
+      var tb = _jadual_(b, rows, { hdr: 1, w: W });
+      for (var i = 1; i < rows.length; i++) tb.getRow(i).getCell(0).editAsText().setBold(true);
       g.items.forEach(function (f, i) {
         var ids = G.filter(function (x) { return x.penemuanId === f.id; }).map(function (x) { return x.fileId; });
-        if (ids.length) _imejSel_(tb.getRow(i + 2).getCell(2), ids, 178);
+        if (ids.length) _imejSel_(tb.getRow(i + 1).getCell(2), ids, 178);
       });
       if (gi < M.G.length - 1) b.appendPageBreak();
     });
@@ -569,9 +575,11 @@ function _sSenarai_(sl, X, P, no) {
   _latar_(sl, WN.latar);
   _teks_(sl, P.tajuk, 26, 16, 640, 28, { sz: 18, b: true });
   _kotak_(sl, 26, 56, 668, 318, WN.putih, WN.garis);
-  var segs = [];
-  P.baris.forEach(function (b, i) { segs.push([(i ? '\n' : '') + (P.nombor ? (i + 1) + '.  ' : '•  '), { sz: P.sz || 10, b: true, c: WN.navy }]); segs.push([b, { sz: P.sz || 10 }]); });
-  _kaya_(sl, segs, 36, 64, 648, 304);
+  var segs = [], n = P.baris.length, pj = P.baris.join('').length;
+  var sz = P.sz || (n <= 5 && pj < 700 ? 15 : n <= 8 && pj < 1000 ? 13 : n <= 11 && pj < 1300 ? 12 : 10.5);
+  P.baris.forEach(function (b, i) { segs.push([(i ? '\n' : '') + (P.nombor ? (i + 1) + '.  ' : '•  '), { sz: sz, b: true, c: WN.navy }]); segs.push([b, { sz: sz }]); });
+  var kt = _kaya_(sl, segs, 40, 68, 640, 296);
+  kt.getText().getParagraphStyle().setSpaceBelow(sz * 0.55).setLineSpacing(105);
   _kaki_(sl, X, no);
 }
 
@@ -671,8 +679,8 @@ function _halaman_(X, jenis) {
   }
   P.push({ fn: _sCover_ }, { fn: _sRingkasan_ });
   M.G.forEach(function (g) { P.push({ fn: _sServis_, g: g }); g.items.forEach(function (f) { P.push({ fn: _sPen_, f: f, g: g }); }); });
-  if (M.pri.length) P.push({ fn: _sSenarai_, tajuk: 'Penemuan keutamaan tinggi', baris: M.pri.slice(0, 12).map(function (f) { return 'No. ' + f.no + ' (' + f.perkhidmatan + ', ' + f.lokasiN + '): ' + f.penemuan; }), sz: M.pri.length > 8 ? 8 : 9.5 });
-  P.push({ fn: _sSenarai_, tajuk: 'Kesimpulan dan syor', baris: M.syor, nombor: true, sz: M.syor.length > 6 ? 9 : 10.5 });
+  if (M.pri.length) P.push({ fn: _sSenarai_, tajuk: 'Penemuan keutamaan tinggi', baris: M.pri.slice(0, 12).map(function (f) { return 'No. ' + f.no + ' (' + f.perkhidmatan + ', ' + f.lokasiN + '): ' + f.penemuan; }) });
+  P.push({ fn: _sSenarai_, tajuk: 'Kesimpulan dan syor', baris: M.syor, nombor: true });
   return P;
 }
 // Jana pembentangan (jenis = 'slaid') atau borang maklum balas (jenis = 'borang') sebagai Google Slides.
