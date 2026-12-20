@@ -1192,7 +1192,7 @@ function vPengguna() {
   topBtn('<button class="btn p">' + ic(IC.plus) + 'Tambah pengguna</button>', function () { borangPengguna(); });
   $('page').innerHTML = '<p class="mut" style="margin-top:0"><b>Admin</b>: semua akses. <b>Auditor</b>: cipta audit dan rekod penemuan. <b>Pemantau</b>: lihat sahaja. Pengguna MOH log masuk terus dengan akaun Google selepas didaftarkan.</p>' +
     '<div class="card"><div class="tw"><table class="t"><tr><th>Nama</th><th>Emel</th><th>Peranan</th><th>Status</th><th></th></tr>' +
-    S.pengguna.map(function (u, i) { return '<tr><td>' + esc(u.nama) + '<div class="small mut">' + esc(u.jawatan) + '</div></td><td>' + esc(u.emel) + '</td><td>' + esc(u.peranan) + '</td><td>' + (u.aktif ? '<span class="pill done">Aktif</span>' : '<span class="pill o">Tidak aktif</span>') + '</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-u="' + i + '">Ubah</button> <button class="btn sm g" data-k="' + i + '">Jana kata laluan</button>' + (u.emel !== (S.user && S.user.emel) ? ' <button class="btn sm d" data-x="' + i + '">Padam</button>' : '') + '</td></tr>'; }).join('') + '</table></div></div>';
+    S.pengguna.map(function (u, i) { var kep = (i === 0 || S.pengguna[i - 1].lokasi !== u.lokasi) ? '<tr><td colspan="5" style="background:var(--bg2,#EEF2F5);font-weight:600;color:#10243A">' + esc(u.lokasi || 'Lokasi belum ditetapkan') + ' <span class="small mut">(' + S.pengguna.filter(function (x) { return x.lokasi === u.lokasi; }).length + ')</span></td></tr>' : ''; return kep + '<tr><td>' + esc(u.nama) + '<div class="small mut">' + esc(u.jawatan) + '</div></td><td>' + esc(u.emel) + '</td><td>' + esc(u.peranan) + '</td><td>' + (u.aktif ? '<span class="pill done">Aktif</span>' : '<span class="pill o">Tidak aktif</span>') + '</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-u="' + i + '">Ubah</button> <button class="btn sm g" data-k="' + i + '">Jana kata laluan</button>' + (u.emel !== (S.user && S.user.emel) ? ' <button class="btn sm d" data-x="' + i + '">Padam</button>' : '') + '</td></tr>'; }).join('') + '</table></div></div>';
   $('page').querySelectorAll('[data-u]').forEach(function (b) { b.onclick = function () { borangPengguna(S.pengguna[+b.dataset.u]); }; });
   $('page').querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { padamPenggunaUI(S.pengguna[+b.dataset.x]); }; });
   $('page').querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () {
@@ -1218,12 +1218,13 @@ function borangPengguna(u) {
     '<div class="fg"><label class="f">Emel</label><input class="in" id="uE" type="email" value="' + esc(u.emel) + '"' + (u.emel ? ' disabled' : '') + ' placeholder="nama@moh.gov.my"></div>' +
     '<div class="fg"><label class="f">Nama</label><input class="in" id="uN" value="' + esc(u.nama) + '"></div>' +
     '<div class="fg"><label class="f">Jawatan</label><input class="in" id="uJ" value="' + esc(u.jawatan) + '"></div>' +
+    '<div class="fg"><label class="f">Lokasi</label><select class="in" id="uL"><option value="">(Pilih lokasi)</option>' + ((S.app && S.app.lokasi) || []).concat(u.lokasi && (S.app.lokasi || []).indexOf(u.lokasi) < 0 ? [u.lokasi] : []).map(function (l) { return '<option' + (u.lokasi === l ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>' +
     '<div class="fg"><label class="f">Peranan</label><select class="in" id="uP">' + ['Admin', 'Auditor', 'Pemantau'].map(function (p) { return '<option' + (u.peranan === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
     '<label class="chk"><input type="checkbox" id="uA"' + (u.aktif ? ' checked' : '') + '>Aktif</label><div class="err" id="uErr"></div></div>' +
     '<div class="mf"><button class="btn" onclick="closeModal()">Batal</button><button class="btn p" id="uOk">Simpan</button></div>', '460px');
   $('uOk').onclick = function () {
     var b = this; b.disabled = true;
-    run('savePengguna', S.token, { emel: u.emel || $('uE').value, nama: $('uN').value.trim(), jawatan: $('uJ').value.trim(), peranan: $('uP').value, aktif: $('uA').checked }).then(function (r) {
+    run('savePengguna', S.token, { emel: u.emel || $('uE').value, nama: $('uN').value.trim(), jawatan: $('uJ').value.trim(), lokasi: $('uL').value, peranan: $('uP').value, aktif: $('uA').checked }).then(function (r) {
       b.disabled = false; if (!r.ok) { $('uErr').textContent = r.message; return; } closeModal(); toast(r.message); segar().then(function () { pergi('pengguna'); });
     });
   };
@@ -1234,12 +1235,10 @@ function borangPengguna(u) {
    ===================================================================== */
 (function () {
   try { if (window.top !== window.self) window.top.postMessage({ semak: 'sedia' }, '*'); } catch (e) {}
+  // Seperti PANTAU: sentiasa mula di skrin log masuk; pengguna perlu tekan butang log masuk.
   var t = bacaToken();
-  if (t) { S.token = t; mula(); }
-  else {
-    // cuba log masuk automatik dengan akaun Google; jika gagal, papar skrin log masuk
-    run('autoLogin').then(function (r) { if (r.ok) { simpanToken(r.token); mula(); } else tunjuk('login'); });
-  }
+  if (t) { simpanToken(null); run('logout', t); }
+  tunjuk('login');
 })();
 </script>
 </body>

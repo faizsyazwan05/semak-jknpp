@@ -31,7 +31,9 @@ var PEN_COLS = ['ID', 'Audit ID', 'Perkhidmatan', 'Lokasi', 'Kategori', 'Penemua
 var GAMBAR_COLS = ['ID', 'Penemuan ID', 'Audit ID', 'File ID', 'Lakaran', 'Emel', 'Masa', 'Rekod'];
 var JENIS_COLS = ['ID', 'Kod', 'Nama', 'Perkhidmatan', 'Kategori', 'Deduction', 'Syarikat', 'Alamat', 'UP', 'Kontrak', 'Wakil', 'SK', 'Aktif'];
 var PUSTAKA_COLS = ['ID', 'Jenis', 'Perkhidmatan', 'Kategori', 'Penemuan', 'Implikasi', 'Cadangan Pembaikan', 'Cadangan Deduction', 'Tema', 'Kegunaan', 'Sumber'];
-var USER_COLS = ['Emel', 'Nama', 'Peranan', 'Hash', 'Salt', 'Aktif', 'Dicipta', 'Jawatan'];
+var USER_COLS = ['Emel', 'Nama', 'Peranan', 'Hash', 'Salt', 'Aktif', 'Dicipta', 'Jawatan', 'Lokasi'];
+// Susunan lokasi pegawai (ikut senarai Maklumat Pegawai BPKj, JKNPP).
+var LOKASI_PEGAWAI = ['JKN Pulau Pinang', 'Hospital Pulau Pinang', 'Hospital Seberang Jaya', 'Hospital Bukit Mertajam', 'Hospital Kepala Batas', 'Hospital Balik Pulau', 'Hospital Sungai Bakap', 'PKD Seberang Perai Utara', 'PKD Seberang Perai Tengah', 'PKD Seberang Perai Selatan', 'PKD Barat Daya', 'PKD Timur Laut'];
 var TETAPAN_COLS = ['Kunci', 'Nilai'];
 var LOG_COLS = ['Masa', 'Pengguna', 'Audit ID', 'Tindakan', 'Butiran'];
 
@@ -164,9 +166,9 @@ function _tempPassword_() {
   for (var i = 0; i < 10; i++) out += chars.charAt((bytes[i] + 128) % chars.length);
   return out;
 }
-function _addUserRow_(sh, emel, nama, peranan, pass, jawatan) {
+function _addUserRow_(sh, emel, nama, peranan, pass, jawatan, lokasi) {
   var salt = pass ? Utilities.getUuid() : '';
-  sh.appendRow(_baris_([String(emel).trim().toLowerCase(), nama, peranan, pass ? _hash_(pass, salt) : '', salt, 'Ya', _now_(), jawatan || '']));
+  sh.appendRow(_baris_([String(emel).trim().toLowerCase(), nama, peranan, pass ? _hash_(pass, salt) : '', salt, 'Ya', _now_(), jawatan || '', lokasi || '']));
 }
 function _findUser_(emel) {
   var v = _tab_(TAB.pengguna).getDataRange().getValues();
@@ -358,7 +360,7 @@ function getBootstrap(token) {
     });
     var tet = _tetapan_();
     var out = { ok: true, user: { emel: u.emel, nama: u.nama, peranan: u.peranan, jawatan: u.jawatan, adaKataLaluan: u.adaKataLaluan },
-      app: { nama: APP_NAME, penuh: APP_PENUH, org: ORG_NAME, launcher: LAUNCHER_URL }, tema: TEMA,
+      app: { nama: APP_NAME, penuh: APP_PENUH, org: ORG_NAME, launcher: LAUNCHER_URL, lokasi: LOKASI_PEGAWAI }, tema: TEMA,
       jenis: _jenisSemua_(), audits: audits,
       tetapan: { nama: tet.nama || '', jawatan: tet.jawatan || JAWATAN_LALAI, kepala: tet.kepala || KEPALA_LALAI,
         adaTandatangan: !!tet.tandatanganId, adaCop: !!tet.copId, adaLogo: !!tet.logoId,
@@ -680,9 +682,13 @@ function _setTetapan_(k, v) {
 /* ======================= PENGGUNA (Admin) ======================= */
 
 function _penggunaSemua_() {
-  return _rows_(TAB.pengguna).map(function (r) {
-    return { emel: _s_(r.Emel), nama: _s_(r.Nama), peranan: _s_(r.Peranan), aktif: _s_(r.Aktif) !== 'Tidak', jawatan: _s_(r.Jawatan), adaKataLaluan: !!_s_(r.Salt) };
+  var senarai = _rows_(TAB.pengguna).map(function (r, i) {
+    return { emel: _s_(r.Emel), nama: _s_(r.Nama), peranan: _s_(r.Peranan), aktif: _s_(r.Aktif) !== 'Tidak', jawatan: _s_(r.Jawatan), lokasi: _s_(r.Lokasi), adaKataLaluan: !!_s_(r.Salt), _i: i };
   });
+  var ix = function (l) { var k = LOKASI_PEGAWAI.indexOf(l); return k < 0 ? (l ? LOKASI_PEGAWAI.length : LOKASI_PEGAWAI.length + 1) : k; };
+  senarai.sort(function (a, b) { return ix(a.lokasi) - ix(b.lokasi) || (a.lokasi < b.lokasi ? -1 : a.lokasi > b.lokasi ? 1 : 0) || a._i - b._i; });
+  senarai.forEach(function (x) { delete x._i; });
+  return senarai;
 }
 function savePengguna(token, d) {
   return _kunci_(function () {
@@ -695,11 +701,11 @@ function savePengguna(token, d) {
       if (x.emel === u.emel && d.peranan !== 'Admin') return { ok: false, message: 'Anda tidak boleh menurunkan peranan anda sendiri.' };
       sh.getRange(x.row, 2, 1, 2).setValues([_baris_([d.nama || x.nama, d.peranan])]);
       sh.getRange(x.row, 6).setValue(d.aktif === false ? 'Tidak' : 'Ya');
-      sh.getRange(x.row, 8).setValue(_txt_(d.jawatan || ''));
+      sh.getRange(x.row, 8, 1, 2).setValues([[_txt_(d.jawatan || ''), _txt_(d.lokasi || '')]]);
       _clearUserCache_(emel);
       return { ok: true, message: 'Pengguna dikemas kini.' };
     }
-    _addUserRow_(sh, emel, d.nama || emel, d.peranan, null, d.jawatan || '');
+    _addUserRow_(sh, emel, d.nama || emel, d.peranan, null, d.jawatan || '', d.lokasi || '');
     _log_(u.emel, '', 'Tambah pengguna', emel);
     return { ok: true, message: 'Pengguna ditambah. Pengguna MOH boleh terus log masuk dengan akaun Google.' };
   });
@@ -738,12 +744,12 @@ function janaKataLaluan(token, emel) {
 // Tambah lajur baharu pada Sheet sedia ada (sekali sahaja).
 function _skema_() {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('SKEMA') === '2') return;
-  [[TAB.audit, AUDIT_COLS], [TAB.penemuan, PEN_COLS]].forEach(function (x) {
+  if (p.getProperty('SKEMA') === '3') return;
+  [[TAB.audit, AUDIT_COLS], [TAB.penemuan, PEN_COLS], [TAB.pengguna, USER_COLS]].forEach(function (x) {
     var sh = _tab_(x[0]), n = sh.getLastColumn();
     if (n < x[1].length) sh.getRange(1, n + 1, 1, x[1].length - n).setValues([x[1].slice(n)]).setFontWeight('bold').setBackground('#0B3B3C').setFontColor('#ffffff');
   });
-  p.setProperty('SKEMA', '2');
+  p.setProperty('SKEMA', '3');
 }
 function _hariIni_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 function _tambahHari_(s, n) {
