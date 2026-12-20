@@ -366,6 +366,7 @@ function getBootstrap(token) {
         adaTandatangan: !!tet.tandatanganId, adaCop: !!tet.copId, adaLogo: !!tet.logoId,
         lakaranTandatangan: tet.lakaranTandatangan || '', lakaranCop: tet.lakaranCop || '', lakaranLogo: tet.lakaranLogo || '',
         peringatan: tet.peringatan === 'Ya' },
+      saya: { lakaranTandatangan: tet['tandatanganLak:' + u.emel] || '', lakaranCop: tet['copLak:' + u.emel] || '' },
       kenalan: _kenalan_(),
       pustaka: _pustakaSemua_() };
     if (u.peranan === 'Admin') out.pengguna = _penggunaSemua_();
@@ -667,6 +668,24 @@ function uploadTetapanGambar(token, jenis, d) {
     _setTetapan_('lakaran' + jenis.charAt(0).toUpperCase() + jenis.slice(1), lak);
     if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
     _log_(u.emel, '', 'Muat naik ' + jenis, '');
+    return { ok: true };
+  });
+}
+// Tandatangan dan cop pegawai sendiri (semua peranan). Digunakan dalam Borang PSK 9.1 sebagai "Disediakan oleh".
+function uploadTtdSaya(token, jenis, d) {
+  return _kunci_(function () {
+    var u = _session_(token);
+    if (['tandatangan', 'cop'].indexOf(jenis) < 0) return { ok: false, message: 'Jenis tidak sah.' };
+    var kId = jenis + 'Id:' + u.emel, kLak = jenis + 'Lak:' + u.emel, tet = _tetapan_(), lama = tet[kId];
+    if (!d) { _setTetapan_(kId, ''); _setTetapan_(kLak, ''); if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} } return { ok: true }; }
+    var lak = String(d.lakaran || '');
+    if (!/^data:image\/(png|jpeg);base64,/.test(lak) || lak.length > 45000) return { ok: false, message: 'Lakaran tidak sah.' };
+    var bytes = Utilities.base64Decode(String(d.data || ''));
+    if (!bytes.length || bytes.length > 3 * 1024 * 1024) return { ok: false, message: 'Fail mesti kurang daripada 3 MB.' };
+    var f = _folderSub_('Tetapan').createFile(Utilities.newBlob(bytes, d.mime || 'image/png', jenis + '-' + u.emel + (/png/.test(d.mime) ? '.png' : '.jpg')));
+    _setTetapan_(kId, f.getId()); _setTetapan_(kLak, lak);
+    if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+    _log_(u.emel, '', 'Muat naik ' + jenis + ' sendiri', '');
     return { ok: true };
   });
 }

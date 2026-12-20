@@ -725,6 +725,7 @@ function _singkatan_(n) {
   return String(n || '').split(/[\s\-\/]+/).filter(function (w) { return w && !/^(dan|di|&)$/i.test(w); })
     .map(function (w) { return /^[A-Z0-9]{2,5}$/.test(w) ? w : w.charAt(0).toUpperCase(); }).join('') || 'FAS';
 }
+var _blobTtd_ = function (id) { return DriveApp.getFileById(id).getBlob(); };
 function _tanda_(ya) { return ya ? '☑' : '☐'; }
 // Satu Borang PSK 9.1 (Versi 3.0) bagi setiap NCR, diisi automatik daripada data audit.
 function _ncrHalaman_(b, X, f, bil, oleh) {
@@ -767,8 +768,17 @@ function _ncrHalaman_(b, X, f, bil, oleh) {
   }
 
   _p_(b, 'Disediakan Oleh (JKN/PKD/YM/LO):', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'],
+  var tOleh = _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'],
     ['', oleh.nama || f.auditor || '', oleh.jawatan || '', tarikhMasa]], { hdr: 1, w: [110, 150, 140, 115] });
+  [[0, oleh.ttdId, 98, 45], [2, oleh.copId, 128, 55]].forEach(function (x) {
+    if (!x[1]) return;
+    try {
+      var sel = tOleh.getRow(1).getCell(x[0]), pg = x[0] === 0 ? sel.getChild(0).asParagraph() : sel.insertParagraph(0, '');
+      pg.setAlignment(AL.CENTER).setSpacingAfter(2);
+      var im = pg.appendInlineImage(_blobTtd_(x[1])), z = Math.min(x[2] / im.getWidth(), x[3] / im.getHeight(), 1);
+      im.setWidth(Math.round(im.getWidth() * z)).setHeight(Math.round(im.getHeight() * z));
+    } catch (e) {}
+  });
 
   _p_(b, 'Rekod Serahan Salinan:', { b: true, sz: 9.5, after: 2 });
   _jadual_(b, [['Penerima', 'Faks', 'Emel', 'Tangan'],
@@ -808,12 +818,13 @@ function janaBorangNcr(token, auditId) {
     var F = _penemuanAudit_(auditId), M = _model_(a, F, t);
     var ncr = M.all.filter(function (f) { return _isNcr_(f.kategori); });
     if (!ncr.length) return { ok: false, message: 'Tiada penemuan NCR dalam audit ini.' };
-    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), cache = {};
+    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), cache = {}, tet = _tetapan_(), blobs = {};
+    _blobTtd_ = function (id) { return blobs[id] || (blobs[id] = DriveApp.getFileById(id).getBlob()); };
     var doc = _docBaru_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti);
     var b = doc.getBody(); _gaya_(b); b.setMarginTop(30).setMarginBottom(30).setMarginLeft(40).setMarginRight(40);
     ncr.forEach(function (f, i) {
       var em = f.emel || u.emel;
-      if (!cache[em]) cache[em] = _findUser_(em) || { nama: f.auditor };
+      if (!cache[em]) { cache[em] = _findUser_(em) || { nama: f.auditor }; cache[em].ttdId = tet['tandatanganId:' + em] || ''; cache[em].copId = tet['copId:' + em] || ''; }
       if (i > 0) b.appendPageBreak();
       _ncrHalaman_(b, X, f, i + 1, cache[em]);
     });

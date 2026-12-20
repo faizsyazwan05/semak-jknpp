@@ -503,7 +503,7 @@ function mula() {
   });
 }
 function terimaBootstrap(r) {
-  S.user = r.user; S.app = r.app; S.jenis = r.jenis; S.audits = r.audits; S.tema = r.tema; S.tetapan = r.tetapan; S.pustaka = r.pustaka; S.pengguna = r.pengguna || []; S.kenalan = r.kenalan || [];
+  S.user = r.user; S.app = r.app; S.jenis = r.jenis; S.audits = r.audits; S.tema = r.tema; S.tetapan = r.tetapan; S.pustaka = r.pustaka; S.pengguna = r.pengguna || []; S.kenalan = r.kenalan || []; S.saya = r.saya || {};
   $('meNama').textContent = r.user.nama || r.user.emel; $('meRole').textContent = r.user.peranan + ' \u00b7 ' + r.user.emel;
 }
 function segar() { return run('getBootstrap', S.token).then(function (r) { if (r.ok) terimaBootstrap(r); return r; }); }
@@ -512,7 +512,7 @@ function segar() { return run('getBootstrap', S.token).then(function (r) { if (r
    NAVIGASI
    ===================================================================== */
 function binaNav() {
-  var it = [['utama', 'Papan pemuka', IC.home], ['audit', 'Senarai audit', IC.list], ['pustaka', 'Pustaka penemuan', IC.book]];
+  var it = [['utama', 'Papan pemuka', IC.home], ['audit', 'Senarai audit', IC.list], ['pustaka', 'Pustaka penemuan', IC.book], ['saya', 'Tandatangan saya', IC.doc]];
   var ad = admin() ? [['jenis', 'Jenis audit', IC.layers], ['tetapan', 'Cop & tandatangan', IC.gear], ['pengguna', 'Pengguna', IC.users]] : [];
   var h = '<div class="sec">Audit</div>' + it.map(b).join('') + (ad.length ? '<div class="sec">Pentadbiran</div>' + ad.map(b).join('') : '');
   function b(x) { return '<button data-v="' + x[0] + '">' + ic(x[2]) + esc(x[1]) + '</button>'; }
@@ -524,7 +524,7 @@ function pergi(v, arg) {
   $('nav').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v || (v === 'auditView' && b.dataset.v === 'audit')); });
   $('topAct').innerHTML = ''; $('crumb').innerHTML = '';
   window.scrollTo(0, 0);
-  ({ utama: vUtama, audit: vAudit, auditView: vAuditView, pustaka: vPustaka, jenis: vJenis, tetapan: vTetapan, pengguna: vPengguna }[v] || vUtama)(arg);
+  ({ utama: vUtama, audit: vAudit, auditView: vAuditView, pustaka: vPustaka, jenis: vJenis, tetapan: vTetapan, pengguna: vPengguna, saya: vSaya }[v] || vUtama)(arg);
 }
 function tajuk(t, crumb) { $('title').textContent = t; $('crumb').innerHTML = crumb || ''; }
 function topBtn(html, fn) { var w = document.createElement('span'); w.innerHTML = html; var b = w.firstChild; b.onclick = fn; $('topAct').appendChild(b); }
@@ -857,7 +857,7 @@ function tLaporan() {
     '<div id="lapOut">' + pautanOut(a.laporanDocId) + '</div></div></div>' +
     '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Pembentangan</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Slaid mengikut format pembentangan audit: muka depan, ringkasan, pembahagi perkhidmatan, satu slaid bagi setiap penemuan bersama gambar, keutamaan tinggi dan syor.</p>' +
     (bolehTulis() ? '<button class="btn p" id="janaSl"' + (R.penemuan.length ? '' : ' disabled') + '>Jana pembentangan</button>' : '') + '<div>' + pautanSlaid(a.slaidId) + '</div></div></div>' +
-    (t.kod === 'PSK' ? '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang PSK 9.1 (NCR)</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang rasmi Non Conformance Report (Versi 3.0) bagi setiap NCR, diisi automatik: no. laporan, kod servis, klinik, kontraktor, kawasan, butiran dan gambar, pegawai yang menyediakan, tempoh dan tarikh tutup. Bahagian kontraktor dan pengesahan dibiarkan kosong untuk diisi.</p>' +
+    (t.kod === 'PSK' ? '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang PSK 9.1 (NCR)</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang rasmi Non Conformance Report (Versi 3.0) bagi setiap NCR, diisi automatik: no. laporan, kod servis, klinik, kontraktor, kawasan, butiran dan gambar, pegawai yang menyediakan, tempoh dan tarikh tutup. Tandatangan dan cop pegawai diambil daripada menu Tandatangan saya. Bahagian kontraktor dan pengesahan dibiarkan kosong untuk diisi.</p>' +
       (bolehTulis() ? '<button class="btn p" id="janaNcr"' + (c.ncr ? '' : ' disabled') + '>Jana Borang PSK 9.1</button>' + (c.ncr ? '' : ' <span class="mut small">Tiada NCR</span>') : '') + '<div id="ncrOut">' + pautanOut(a.ncrDocId) + '</div></div></div>' :
     '<div class="card"><div class="hd">' + ic(IC.doc) + '<h3>Borang maklum balas kontraktor</h3></div><div class="bd"><p class="mut small" style="margin-top:0">Borang untuk syarikat mengisi tindakan, tarikh siap dan gambar selepas pembaikan: muka depan dengan arahan, jadual pemantauan status, dan satu halaman bagi setiap penemuan. Tarikh sasaran diambil daripada tab Pemakluman & penutupan.</p>' +
     (bolehTulis() ? '<button class="btn p" id="janaBr"' + (R.penemuan.length ? '' : ' disabled') + '>Jana borang maklum balas</button>' : '') + '<div>' + pautanSlaid(a.borangId) + '</div></div></div>') +
@@ -1159,6 +1159,26 @@ function borangJenis(t) {
 /* =====================================================================
    TETAPAN: COP & TANDATANGAN (Admin)
    ===================================================================== */
+function vSaya() {
+  tajuk('Tandatangan saya');
+  var T = S.saya || {};
+  function kotak(k, nama, lak, hint) {
+    return '<div class="card"><div class="hd"><h3>' + esc(nama) + '</h3></div><div class="bd"><div class="imgbox">' + (lak ? '<img src="' + esc(lak) + '" alt="' + esc(nama) + '">' : '<span class="mut small">Belum dimuat naik</span>') + '</div>' +
+      '<div class="hint" style="margin-bottom:8px">' + esc(hint) + '</div><div class="row"><label class="btn sm">Muat naik<input type="file" accept="image/png,image/jpeg" data-u="' + k + '" hidden></label>' + (lak ? '<button class="btn sm g d" data-r="' + k + '">Buang</button>' : '') + '</div></div></div>';
+  }
+  $('page').innerHTML = '<p class="mut" style="margin-top:0">Tandatangan dan cop anda dimasukkan secara automatik dalam bahagian <b>Disediakan Oleh</b> Borang PSK 9.1 (NCR) bagi setiap NCR yang anda rekodkan. Hanya anda boleh menukarnya. Gunakan imej PNG berlatar telus untuk hasil terbaik.</p>' +
+    '<div class="g2" style="gap:16px">' + kotak('tandatangan', 'Tandatangan', T.lakaranTandatangan, 'Imbas tandatangan atas kertas putih, potong rapat.') + kotak('cop', 'Cop nama dan jawatan', T.lakaranCop, 'Cop rasmi anda.') + '</div>';
+  $('page').querySelectorAll('[data-u]').forEach(function (inp) { inp.onchange = function () {
+    var file = this.files[0], k = this.dataset.u; this.value = ''; if (!file) return;
+    busy(true, 'Memuat naik...');
+    sediaTetapanGambar(file).then(function (d) { return run('uploadTtdSaya', S.token, k, d); }).then(function (r) {
+      busy(false); if (!r.ok) { toast(r.message, false); return; } toast('Dimuat naik.'); segar().then(function () { pergi('saya'); });
+    }).catch(function (e) { busy(false); toast(e.message || String(e), false); });
+  }; });
+  $('page').querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () {
+    b.disabled = true; run('uploadTtdSaya', S.token, b.dataset.r, null).then(function (r) { if (!r.ok) { b.disabled = false; toast(r.message, false); return; } segar().then(function () { pergi('saya'); }); });
+  }; });
+}
 function vTetapan() {
   tajuk('Cop & tandatangan');
   var T = S.tetapan;
