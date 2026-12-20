@@ -59,7 +59,7 @@ h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:46px;font-weig
 <div id="pasang" hidden><span>Pasang SEMAK di peranti ini?</span><button type="button" id="pasangYa">Pasang</button><button type="button" class="x" id="pasangX" aria-label="Tutup">&times;</button></div>
 <script>
 // Tukar kepada URL /exec selepas Deploy di Apps Script.
-var APP_URL = 'GANTI_DENGAN_URL_EXEC';
+var APP_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbxWQ6mnfIpggOObyLpS7VXdR4BaUE3PaQDyIwFLHg6yAA9pMp8rmvw70SW8KaWJkTyaKA/exec';
 var $ = function (id) { return document.getElementById(id); };
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 $('buka').href = APP_URL;
