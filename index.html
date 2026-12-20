@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SEMAK - Sistem Elektronik Maklumat Audit Kesihatan</title>
+<meta name="description" content="SEMAK: Sistem Elektronik Maklumat Audit Kesihatan, JKN Pulau Pinang">
+<meta name="theme-color" content="#10243A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SEMAK">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#10243A}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .5s ease;background:#F3F5F7}
+#app.on{opacity:1}
+#splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 20px;color:#fff;text-align:center;background:#10243A;overflow:hidden;transition:opacity .5s ease}
+#splash.off{opacity:0;pointer-events:none}
+#splash>*:not(.grid):not(.ring):not(.org){position:relative;z-index:1}
+.grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%);mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
+.ring{position:absolute;width:70vmin;height:70vmin;border-radius:50%;border:1px solid rgba(255,255,255,.07);top:50%;left:50%;transform:translate(-50%,-50%);animation:nadi 4s ease-in-out infinite}
+@keyframes nadi{50%{transform:translate(-50%,-50%) scale(1.06);border-color:rgba(168,102,43,.25)}}
+.logo{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.crest{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:#93A6B9}
+h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:46px;font-weight:600;letter-spacing:.14em}
+.tag{margin:0;font-size:16px;color:#D5DFEA}
+.rule{width:52px;height:3px;background:#A8662B;border-radius:2px}
+.bar{width:180px;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:40%;background:#2BA39C;border-radius:2px;animation:gerak 1.3s ease-in-out infinite}
+@keyframes gerak{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.muted{font-size:13.5px;color:#B9C7D6;margin:0}
+.org{position:absolute;bottom:22px;left:0;right:0;font-size:12px;color:#7F93A8}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border:0;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;background:#0F6E6A;color:#fff}
+#pasang{position:fixed;z-index:6;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#1B3550;color:#fff;border:1px solid #2A4A6B;border-radius:999px;padding:4px 6px 4px 14px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:14px;white-space:nowrap}
+#pasang button{border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:999px;min-height:34px;padding:0 14px;background:#0F6E6A;color:#fff}#pasang button.x{background:transparent;padding:0 10px;font-size:18px}
+@media (prefers-reduced-motion:reduce){.ring,.bar i{animation:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<iframe id="app" title="SEMAK" allow="clipboard-write; fullscreen; camera"></iframe>
+<div id="splash" role="status">
+  <div class="grid" aria-hidden="true"></div><div class="ring" aria-hidden="true"></div>
+  <img class="logo" src="icon.svg" alt="Logo SEMAK">
+  <span class="crest">Kementerian Kesihatan Malaysia</span>
+  <h1>SEMAK</h1>
+  <div class="rule" aria-hidden="true"></div>
+  <p class="tag">Sistem Elektronik Maklumat Audit Kesihatan</p>
+  <div class="bar" id="spin" aria-hidden="true"><i></i></div>
+  <p class="muted" id="msg">Sedang membuka SEMAK...</p>
+  <a class="btn" id="buka" hidden>Buka SEMAK</a>
+  <span class="org">Bahagian Perkhidmatan Kejuruteraan, Jabatan Kesihatan Negeri Pulau Pinang</span>
+</div>
+<div id="pasang" hidden><span>Pasang SEMAK di peranti ini?</span><button type="button" id="pasangYa">Pasang</button><button type="button" class="x" id="pasangX" aria-label="Tutup">&times;</button></div>
+<script>
+// Tukar kepada URL /exec selepas Deploy di Apps Script.
+var APP_URL = 'GANTI_DENGAN_URL_EXEC';
+var $ = function (id) { return document.getElementById(id); };
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+$('buka').href = APP_URL;
+
+// Sistem dimuatkan dalam bingkai supaya alamat kekal pendek (github.io).
+// Sistem menghantar isyarat "sedia" apabila berjaya dimuatkan. Jika pelayar menyekat
+// log masuk Google dalam bingkai (contohnya Safari), buka terus di halaman penuh.
+var sedia = false;
+window.addEventListener('message', function (e) {
+  var h = ''; try { h = new URL(e.origin).hostname; } catch (x) {}
+  if (!e.data || e.data.semak !== 'sedia' || !/(\.googleusercontent\.com|\.google\.com)$/.test(h)) return;
+  sedia = true;
+  $('app').classList.add('on');
+  $('splash').classList.add('off');
+  setTimeout(function () { $('splash').hidden = true; }, 600);
+});
+if (/^https:\/\/script\.google\.com\//.test(APP_URL)) {
+  $('app').src = APP_URL;
+  setTimeout(function () { if (!sedia) $('msg').textContent = 'Sedang memuatkan sistem...'; }, 4000);
+  setTimeout(function () {
+    if (sedia) return;
+    $('msg').textContent = 'Membuka SEMAK di halaman penuh...';
+    $('buka').hidden = false;
+    location.replace(APP_URL);
+  }, 12000);
+} else {
+  $('spin').hidden = true;
+  $('msg').textContent = 'SEMAK belum disambungkan. Masukkan URL Apps Script dalam index.html.';
+}
+
+// Butang pasang app (Chrome / Edge / Android) jika belum dipasang.
+var deferred = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (!localStorage.getItem('semak_tak_pasang')) $('pasang').hidden = false; });
+$('pasangYa').addEventListener('click', function () {
+  if (!deferred) return; deferred.prompt();
+  deferred.userChoice.finally(function () { deferred = null; $('pasang').hidden = true; });
+});
+$('pasangX').addEventListener('click', function () { $('pasang').hidden = true; localStorage.setItem('semak_tak_pasang', '1'); });
+window.addEventListener('appinstalled', function () { $('pasang').hidden = true; });
+</script>
+</body>
+</html>
