@@ -1,6 +1,6 @@
 // Service worker SEMAK: simpan halaman pelancar dan ikon sahaja.
 // Data sistem sentiasa dimuat terus dari Google Apps Script, tidak disimpan di sini.
-var CACHE = 'semak-v1';
+var CACHE = 'semak-v2';
 var FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

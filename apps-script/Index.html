@@ -60,6 +60,7 @@ textarea.in{resize:vertical;min-height:74px}
 .lg-brand:after{content:'';position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(255,255,255,.04)}
 .lg-brand .crest{display:flex;align-items:center;gap:12px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#B9C7D6}
 .lg-brand h1{font-family:'IBM Plex Serif',Georgia,serif;font-size:64px;letter-spacing:.06em;margin:0}
+.lgsvg{display:block;border-radius:22%}.lg-brand .lgsvg{width:72px;height:72px;margin-bottom:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}.brand .bl{display:flex;align-items:center;gap:10px}.brand .lgsvg{width:36px;height:36px;flex:none;border-radius:9px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
 .lg-brand .org{font-size:12.5px;font-weight:700;letter-spacing:.12em;color:#D9A266;margin-top:10px;text-transform:uppercase}
 .brand .org{font-size:10px;font-weight:700;letter-spacing:.08em;color:#D9A266;text-transform:uppercase;margin-top:8px;line-height:1.4}
 .lg-brand .tag{font-size:18px;color:#D5DFEA;max-width:440px;margin-top:6px}
@@ -225,6 +226,7 @@ table.t tr.tot td{font-weight:600;background:#FAFBFC}
   <div class="lg-brand">
     <div class="crest">Kementerian Kesihatan Malaysia &middot; JKN Pulau Pinang</div>
     <div>
+      <svg class="lgsvg" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#10243A"/><rect x="128" y="100" width="256" height="320" rx="28" fill="#F3F5F7"/><rect x="196" y="78" width="120" height="54" rx="16" fill="#A8662B"/><circle cx="256" cy="96" r="9" fill="#10243A"/><path d="M166 196l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="188" width="112" height="16" rx="8" fill="#9FB0C2"/><path d="M166 264l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="256" width="92" height="16" rx="8" fill="#9FB0C2"/><path d="M166 332l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="324" width="104" height="16" rx="8" fill="#9FB0C2"/></svg>
       <h1>SEMAK</h1>
       <div class="org">Bahagian Perkhidmatan Kejuruteraan Negeri &middot; JKN Pulau Pinang</div>
       <div class="tag">Sistem Elektronik Maklumat Audit Kesihatan</div>
@@ -257,7 +259,7 @@ table.t tr.tot td{font-weight:600;background:#FAFBFC}
 <!-- ================= APLIKASI ================= -->
 <div id="app" class="hide">
   <aside class="side" id="side">
-    <div class="brand"><b>SEMAK</b><span>Sistem Elektronik Maklumat<br>Audit Kesihatan</span><div class="org">Bahagian Perkhidmatan Kejuruteraan Negeri<br>JKN Pulau Pinang</div></div>
+    <div class="brand"><div class="bl"><svg class="lgsvg" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#10243A"/><rect x="128" y="100" width="256" height="320" rx="28" fill="#F3F5F7"/><rect x="196" y="78" width="120" height="54" rx="16" fill="#A8662B"/><circle cx="256" cy="96" r="9" fill="#10243A"/><path d="M166 196l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="188" width="112" height="16" rx="8" fill="#9FB0C2"/><path d="M166 264l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="256" width="92" height="16" rx="8" fill="#9FB0C2"/><path d="M166 332l16 16 30-32" fill="none" stroke="#0F6E6A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="236" y="324" width="104" height="16" rx="8" fill="#9FB0C2"/></svg><b>SEMAK</b></div><span>Sistem Elektronik Maklumat<br>Audit Kesihatan</span><div class="org">Bahagian Perkhidmatan Kejuruteraan Negeri<br>JKN Pulau Pinang</div></div>
     <nav class="nav" id="nav"></nav>
     <div class="me"><b id="meNama"></b><span id="meRole" class="small"></span>
       <div class="row"><button class="btn sm" id="pwBtn">Kata laluan</button><button class="btn sm" id="outBtn">Log keluar</button></div>
