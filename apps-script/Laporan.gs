@@ -734,6 +734,8 @@ function _hx_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').repl
 function _uriImej_(fid, tinggi) { return fid ? '{{IMG|' + fid + '|' + (tinggi || 60) + '}}' : ''; }
 function _masukImej_(doc) {
   var b = doc.getBody(), cari, n = 0, blobs = {}, re = /\{\{IMG\|([^|}]+)\|(\d+)\}\}/g;
+  // Pemisah halaman: import HTML tidak mengikut page-break, jadi token {{PB}} ditukar kepada pemisah halaman sebenar.
+  while ((cari = b.findText('\\{\\{PB\\}\\}'))) { var pp = cari.getElement().getParent().asParagraph(); pp.clear(); pp.appendPageBreak(); }
   while ((cari = b.findText('\\{\\{IMG\\|'))) {
     var par = cari.getElement().getParent(), teks = par.asParagraph ? par.asParagraph().getText() : par.getText(), m, L = [];
     while ((m = re.exec(teks))) L.push([m[1], +m[2]]);
@@ -789,7 +791,7 @@ function _ncrHtml_(X, f, bil, oleh) {
   h += tr(td(3, '<b>Status NCR</b><br><i>(jika tidak ditutup dalam tempoh yang ditetapkan)</i>') + td(1, 'Tarikh NCR ditutup : (Tarikh yang dipersetujui)', M) + td(1, 'Tarikh Tutup NCR Sebenar', M) + td(2, 'Penalti<br>(RM)', M) + td(3, 'T/tgn dan Cop Pengeluar NCR', M) + td(2, 'T/tgn Terima dan Cop oleh Kontraktor', M));
   ['Pertama', 'Kedua', 'Ketiga'].forEach(function (x, i) { h += tr(td(3, 'NCR ' + x + ' ditutup : Ya / Tidak') + td(1, i ? '&nbsp;' : _fdp_(X.sasaran), M) + td(1, '&nbsp;') + td(2, '&nbsp;') + td(3, '&nbsp;') + td(2, '&nbsp;')); });
   h += '</table>';
-  if (sb.length > 2) h += '<p class="b"><b>Lampiran gambar NCR, ' + _hx_(noLap) + '</b></p>' + '<p><b>Gambar semasa pemeriksaan</b></p>' + sb.slice(2).reduce(function (o, u, i, L) { return i % 2 ? o : o + gbr(L.slice(i, i + 2), 220); }, '');
+  if (sb.length > 2) h += '<p>{{PB}}</p><p><b>Lampiran gambar NCR, ' + _hx_(noLap) + '</b></p>' + '<p><b>Gambar semasa pemeriksaan</b></p>' + sb.slice(2).reduce(function (o, u, i, L) { return i % 2 ? o : o + gbr(L.slice(i, i + 2), 165); }, '');
   return h;
 }
 // Tukar HTML kepada Google Docs melalui Drive API (import), dalam folder audit. Dokumen lama dibuang ke tong sampah.
@@ -816,7 +818,7 @@ function _htmlBorangNcr_(X, ncr, emelLalai) {
   var isi = ncr.map(function (f, i) {
     var em = f.emel || emelLalai;
     if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
-    return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em]);
+    return (i ? '<p>{{PB}}</p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em]);
   }).join('');
   return '<!DOCTYPE html><html><head><meta charset="utf-8">' + css + '</head><body>' + isi + '</body></html>';
 }
