@@ -761,9 +761,9 @@ function _ncrHtml_(X, f, bil, oleh) {
   var td = function (span, isi, gaya, baris) { return '<td colspan="' + span + '"' + (baris ? ' rowspan="' + baris + '"' : '') + (gaya ? ' style="' + gaya + '"' : '') + '>' + isi + '</td>'; };
   var tr = function (x) { return '<tr>' + x + '</tr>'; }, T = 'text-align:center;', M = T + 'vertical-align:middle;';
   var YT = function (v) { return v === 'Ya' ? '<b>Ya</b> / <s>Tidak</s>' : v === 'Tidak' ? '<s>Ya</s> / <b>Tidak</b>' : 'Ya / Tidak'; };
-  var d = function (rows) { return '<table class="d">' + rows.map(function (r) { return '<tr><td width="30%">' + r[0] + '</td><td width="4%">:</td><td>' + (r[1] || '&nbsp;') + '</td></tr>'; }).join('') + '</table>'; };
-  var kosong = function (jaw, tm) { return d([['Tandatangan', '<br><br>'], ['Nama', ''], [jaw, ''], [tm, '']]); };
-  var gbr = function (L, tinggi) { return '<table class="g"><tr>' + L.map(function (u) { return '<td width="' + Math.floor(100 / L.length) + '%" style="' + T + 'border:0">' + _uriImej_(u, tinggi) + '</td>'; }).join('') + '</tr></table>'; };
+  var d = function (rows) { return rows.map(function (r) { return '<p style="margin:2px 0">' + r[0] + ' : ' + (r[1] || '') + '</p>'; }).join(''); };
+  var kosong = function (jaw, tm) { return d([['Tandatangan', '<br>'], ['Nama', ''], [jaw, ''], [tm, '']]); };
+  var gbr = function (L, tinggi) { return '<p style="text-align:center;margin:4px 0">' + L.map(function (u) { return _uriImej_(u, tinggi); }).join(' ') + '</p>'; };
   var imTtd = _uriImej_(oleh.ttdId, 34) + (oleh.copId ? ' ' + _uriImej_(oleh.copId, 34) : '');
 
   var h = '<table class="k">';
@@ -779,7 +779,7 @@ function _ncrHtml_(X, f, bil, oleh) {
   h += tr(lbl('Gambar', YT(sb.length ? 'Ya' : 'Tidak')) + td(1, '&nbsp;') + td(1, '&nbsp;') + td(6, '&nbsp;'));
   h += tr(td(12, '<b>Butiran Ketidakpatuhan (Non-Conformance Report, NCR):</b>'));
   h += tr(td(12, _hx_(f.penemuan) + (sb.length ? gbr(sb.slice(0, 2), 125) + (sb.length > 2 ? '<i>Gambar lain dalam lampiran.</i>' : '') : '<br><br><br><br><br>')));
-  h += tr(td(4, '<b><s>Diperiksa</s> Disediakan Oleh (JKN/PKD/YM/LO)</b>' + d([['Tandatangan', imTtd || '<br><br>'], ['Nama', _hx_(oleh.nama || f.auditor || '')], ['Cop &amp; Jawatan', _hx_(oleh.jawatan || '')], ['Tarikh &amp; Masa', _fdp_(a.tarikhMula) + (masa ? ', ' + masa : '')]]), '', 6) + td(5, '<b>Rekod Serahan Salinan</b>', M, 2) + td(3, '<b>Serahan secara*:</b>', T));
+  h += tr(td(4, '<b><s>Diperiksa</s> Disediakan Oleh (JKN/PKD/YM/LO)</b>' + d([['Tandatangan', imTtd || '<br>'], ['Nama', _hx_(oleh.nama || f.auditor || '')], ['Cop &amp; Jawatan', _hx_(oleh.jawatan || '')], ['Tarikh &amp; Masa', _fdp_(a.tarikhMula) + (masa ? ', ' + masa : '')]]), '', 6) + td(5, '<b>Rekod Serahan Salinan</b>', M, 2) + td(3, '<b>Serahan secara*:</b>', T));
   h += tr(['Faks', 'Emel', 'Tangan'].map(function (x) { return td(1, x, T); }).join(''));
   ['Kontraktor', 'Pegawai Liason (klinik)', 'Pejabat Kesihatan Daerah', 'Jabatan Kesihatan Negeri'].forEach(function (x) { h += tr(td(5, x) + td(1, '&nbsp;') + td(1, '&nbsp;') + td(1, '&nbsp;')); });
   h += tr(td(4, '<b>Pengesahan Penerimaan Oleh Kontraktor:</b>' + kosong('Cop &amp; Jawatan', 'Tarikh &amp; Masa')) + td(8, '<b>Nota:</b><br>*tanda / yang berkenaan<br>-Borang ini digunakan oleh JKN/PKD/YM/LO<br>-Pihak kontraktor perlu melaksanakan tindakan pembetulan mengikut tempoh yang telah dipersetujui setelah NCR dikeluarkan. Tindakan Pembetulan hendaklah disahkan oleh JKN/PKD/YM/LO dan borang NCR yang telah ditutup hendaklah disimpan di klinik terlibat sebagai rujukan dan salinan ke JKN/PKD. Jika terdapat NCR yang tidak ditutup atau melebihi tempoh yang ditetapkan, pemotongan fi akan dikenakan mengikut di dalam perjanjian kontrak.', 'font-size:7.5pt'));
@@ -812,7 +812,7 @@ function _docDariHtml_(a, row, col, nama, html) {
 // HTML lengkap semua NCR (satu borang setiap halaman). Tandatangan/cop ikut pegawai yang merekod setiap NCR.
 function _htmlBorangNcr_(X, ncr, emelLalai) {
   var pengguna = {}, tet = _tetapan_();
-  var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}table.d,table.g{width:100%;border-collapse:collapse}table.d td,table.g td{border:0;padding:1px 2px;font-size:8.5pt}.b{page-break-before:always}</style>';
+  var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}p{margin:0}.b{page-break-before:always}</style>';
   var isi = ncr.map(function (f, i) {
     var em = f.emel || emelLalai;
     if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
