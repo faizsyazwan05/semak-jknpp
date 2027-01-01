@@ -729,32 +729,46 @@ function _singkatan_(n) {
 // satu grid 12 lajur, kotak Kod Servis bersebelahan Rujukan, Rekod Serahan Salinan di sebelah tandatangan,
 // nota rasmi penuh dan jadual Status NCR. Dibina sebagai HTML lalu ditukar kepada Google Docs (untuk PDF dan Word).
 function _hx_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '<br>'); }
-function _uriImej_(fid, cache) {
-  if (!fid) return '';
-  if (cache[fid] !== undefined) return cache[fid];
-  try { var b = DriveApp.getFileById(fid).getBlob(); cache[fid] = 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()); }
-  catch (e) { cache[fid] = ''; }
-  return cache[fid];
+// Drive tidak dapat mengimport HTML dengan gambar data: yang besar, jadi gambar ditanda dengan token
+// {{IMG|id|tinggi}} dan dimasukkan selepas import melalui DocumentApp.
+function _uriImej_(fid, tinggi) { return fid ? '{{IMG|' + fid + '|' + (tinggi || 60) + '}}' : ''; }
+function _masukImej_(doc) {
+  var b = doc.getBody(), cari, n = 0, blobs = {}, re = /\{\{IMG\|([^|}]+)\|(\d+)\}\}/g;
+  while ((cari = b.findText('\\{\\{IMG\\|'))) {
+    var par = cari.getElement().getParent(), teks = par.asParagraph ? par.asParagraph().getText() : par.getText(), m, L = [];
+    while ((m = re.exec(teks))) L.push([m[1], +m[2]]);
+    var baki = teks.replace(re, '').trim();
+    par.asParagraph().clear();
+    if (baki) par.asParagraph().appendText(baki + ' ');
+    L.forEach(function (x, i) {
+      try {
+        var blob = blobs[x[0]] || (blobs[x[0]] = x[0] === 'JATA' ? Utilities.newBlob(Utilities.base64Decode(JATA_.split(',')[1]), 'image/jpeg', 'jata.jpg') : DriveApp.getFileById(x[0]).getBlob());
+        if (i) par.asParagraph().appendText('  ');
+        var im = par.asParagraph().appendInlineImage(blob), h = x[1] * 1.33, z = h / im.getHeight();
+        im.setHeight(Math.round(h)).setWidth(Math.round(im.getWidth() * z)); n++;
+      } catch (e) {}
+    });
+  }
+  return n;
 }
-function _ncrHtml_(X, f, bil, oleh, cache) {
+function _ncrHtml_(X, f, bil, oleh) {
   var a = X.a, t = X.t;
   var thn = (_pd_(a.tarikhMula) || new Date()).getFullYear();
   var noLap = 'NCR/' + _singkatan_(a.fasiliti) + '/' + thn + '/' + ('00' + bil).slice(-3);
   var sv = String(f.perkhidmatan || '').toUpperCase(), kod = /FEMS/.test(sv) ? 'FEMS' : /CLS/.test(sv) ? 'CLS' : 'LAIN-LAIN';
   var masa = f.createdAt ? Utilities.formatDate(new Date(f.createdAt), 'Asia/Kuala_Lumpur', 'h:mm a') : '';
-  var gb = X.gb[f.id] || [], sb = gb.map(function (id) { return _uriImej_(id, cache); }).filter(String);
+  var gb = X.gb[f.id] || [], sb = gb.filter(String);
   var td = function (span, isi, gaya, baris) { return '<td colspan="' + span + '"' + (baris ? ' rowspan="' + baris + '"' : '') + (gaya ? ' style="' + gaya + '"' : '') + '>' + isi + '</td>'; };
   var tr = function (x) { return '<tr>' + x + '</tr>'; }, T = 'text-align:center;', M = T + 'vertical-align:middle;';
   var YT = function (v) { return v === 'Ya' ? '<b>Ya</b> / <s>Tidak</s>' : v === 'Tidak' ? '<s>Ya</s> / <b>Tidak</b>' : 'Ya / Tidak'; };
   var d = function (rows) { return '<table class="d">' + rows.map(function (r) { return '<tr><td width="30%">' + r[0] + '</td><td width="4%">:</td><td>' + (r[1] || '&nbsp;') + '</td></tr>'; }).join('') + '</table>'; };
   var kosong = function (jaw, tm) { return d([['Tandatangan', '<br><br>'], ['Nama', ''], [jaw, ''], [tm, '']]); };
-  var gbr = function (L, tinggi) { return '<table class="g"><tr>' + L.map(function (u) { return '<td width="' + Math.floor(100 / L.length) + '%" style="' + T + 'border:0">' + '<img src="' + u + '" height="' + tinggi + '"></td>'; }).join('') + '</tr></table>'; };
-  var ttd = _uriImej_(oleh.ttdId, cache), cop = _uriImej_(oleh.copId, cache);
-  var imTtd = (ttd ? '<img src="' + ttd + '" height="45">' : '') + (cop ? ' <img src="' + cop + '" height="45">' : '');
+  var gbr = function (L, tinggi) { return '<table class="g"><tr>' + L.map(function (u) { return '<td width="' + Math.floor(100 / L.length) + '%" style="' + T + 'border:0">' + _uriImej_(u, tinggi) + '</td>'; }).join('') + '</tr></table>'; };
+  var imTtd = _uriImej_(oleh.ttdId, 34) + (oleh.copId ? ' ' + _uriImej_(oleh.copId, 34) : '');
 
   var h = '<table class="k">';
   h += tr([15, 7.3, 7.1, 12.6, 10.7, 3.6, 6.6, 4.7, 5.4, 7.7, 8, 11.3].map(function (w) { return '<td width="' + w + '%" style="border:0;padding:0;height:1px;font-size:1pt"></td>'; }).join(''));
-  h += tr(td(2, '<img src="' + JATA_ + '" width="95">', M, 2) + td(6, '<b>SEKTOR OPERASI KLINIK<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN<br>KEMENTERIAN KESIHATAN MALAYSIA</b>', M) + td(4, 'Versi : 3.0<br>No. Dokumen - PSK/9.1<br>Tarikh Kuatkuasa : September 2022', 'font-size:8pt;vertical-align:middle'));
+  h += tr(td(2, _uriImej_('JATA', 55), M, 2) + td(6, '<b>SEKTOR OPERASI KLINIK<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN<br>KEMENTERIAN KESIHATAN MALAYSIA</b>', M) + td(4, 'Versi : 3.0<br>No. Dokumen - PSK/9.1<br>Tarikh Kuatkuasa : September 2022', 'font-size:8pt;vertical-align:middle'));
   h += tr(td(6, '<b>NON CONFORMANCE REPORT</b>', M) + td(4, '<b>REPORT NO: ' + _hx_(noLap) + '</b>', 'vertical-align:middle'));
   var lbl = function (l, v) { return td(1, l, 'border-right:0') + td(3, ': ' + v, 'border-left:0'); };
   h += tr(lbl('Projek', '<b>PERKHIDMATAN SOKONGAN KLINIK (PSK) KEMENTERIAN KESIHATAN MALAYSIA DI NEGERI PULAU PINANG</b>') + td(2, '<b>Kod Servis<br>(Sila tandakan \' / \')</b>', M) + td(6, '<b>Rujukan (Dokumen Kontrak)</b>', M));
@@ -791,17 +805,18 @@ function _docDariHtml_(a, row, col, nama, html) {
   // A4 dan margin kecil supaya satu NCR muat satu halaman.
   var doc = DocumentApp.openById(id), b = doc.getBody();
   b.setPageWidth(595.3).setPageHeight(841.9).setMarginTop(26).setMarginBottom(26).setMarginLeft(28).setMarginRight(28);
+  _masukImej_(doc);
   doc.saveAndClose();
   return id;
 }
 // HTML lengkap semua NCR (satu borang setiap halaman). Tandatangan/cop ikut pegawai yang merekod setiap NCR.
 function _htmlBorangNcr_(X, ncr, emelLalai) {
-  var pengguna = {}, tet = _tetapan_(), imej = {};
+  var pengguna = {}, tet = _tetapan_();
   var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}table.d,table.g{width:100%;border-collapse:collapse}table.d td,table.g td{border:0;padding:1px 2px;font-size:8.5pt}.b{page-break-before:always}</style>';
   var isi = ncr.map(function (f, i) {
     var em = f.emel || emelLalai;
     if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
-    return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em], imej);
+    return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em]);
   }).join('');
   return '<!DOCTYPE html><html><head><meta charset="utf-8">' + css + '</head><body>' + isi + '</body></html>';
 }
