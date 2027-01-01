@@ -794,6 +794,17 @@ function _docDariHtml_(a, row, col, nama, html) {
   doc.saveAndClose();
   return id;
 }
+// HTML lengkap semua NCR (satu borang setiap halaman). Tandatangan/cop ikut pegawai yang merekod setiap NCR.
+function _htmlBorangNcr_(X, ncr, emelLalai) {
+  var pengguna = {}, tet = _tetapan_(), imej = {};
+  var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}table.d,table.g{width:100%;border-collapse:collapse}table.d td,table.g td{border:0;padding:1px 2px;font-size:8.5pt}.b{page-break-before:always}</style>';
+  var isi = ncr.map(function (f, i) {
+    var em = f.emel || emelLalai;
+    if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
+    return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em], imej);
+  }).join('');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8">' + css + '</head><body>' + isi + '</body></html>';
+}
 // Jana Borang PSK 9.1 bagi setiap NCR dalam audit (satu dokumen, satu borang setiap halaman).
 function janaBorangNcr(token, auditId) {
   try {
@@ -805,14 +816,9 @@ function janaBorangNcr(token, auditId) {
     var F = _penemuanAudit_(auditId), M = _model_(a, F, t);
     var ncr = M.all.filter(function (f) { return _isNcr_(f.kategori); });
     if (!ncr.length) return { ok: false, message: 'Tiada penemuan NCR dalam audit ini.' };
-    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), pengguna = {}, tet = _tetapan_(), imej = {};
-    var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}table.d,table.g{width:100%;border-collapse:collapse}table.d td,table.g td{border:0;padding:1px 2px;font-size:8.5pt}.b{page-break-before:always}</style>';
-    var isi = ncr.map(function (f, i) {
-      var em = f.emel || u.emel;
-      if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
-      return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em], imej);
-    }).join('');
-    var id = _docDariHtml_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti, '<!DOCTYPE html><html><head><meta charset="utf-8">' + css + '</head><body>' + isi + '</body></html>');
+    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr');
+    var html = _htmlBorangNcr_(X, ncr, u.emel);
+    var id = _docDariHtml_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti, html);
     _log_(u.emel, auditId, 'Jana Borang PSK 9.1', ncr.length + ' NCR');
     return { ok: true, id: id, url: 'https://docs.google.com/document/d/' + id + '/edit', jumlah: ncr.length };
   } catch (e) { return { ok: false, message: String(e.message || e) }; }
