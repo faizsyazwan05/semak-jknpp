@@ -725,87 +725,74 @@ function _singkatan_(n) {
   return String(n || '').split(/[\s\-\/]+/).filter(function (w) { return w && !/^(dan|di|&)$/i.test(w); })
     .map(function (w) { return /^[A-Z0-9]{2,5}$/.test(w) ? w : w.charAt(0).toUpperCase(); }).join('') || 'FAS';
 }
-var _blobTtd_ = function (id) { return DriveApp.getFileById(id).getBlob(); };
-function _tanda_(ya) { return ya ? '☑' : '☐'; }
-// Satu Borang PSK 9.1 (Versi 3.0) bagi setiap NCR, diisi automatik daripada data audit.
-function _ncrHalaman_(b, X, f, bil, oleh) {
-  var a = X.a, t = X.t, AL = DocumentApp.HorizontalAlignment, W = 515;
+// Borang PSK 9.1 (Versi 3.0, POG Appendix 3). Susun atur sama dengan borang NCR dalam Dashboard PSK:
+// satu grid 12 lajur, kotak Kod Servis bersebelahan Rujukan, Rekod Serahan Salinan di sebelah tandatangan,
+// nota rasmi penuh dan jadual Status NCR. Dibina sebagai HTML lalu ditukar kepada Google Docs (untuk PDF dan Word).
+function _hx_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '<br>'); }
+function _uriImej_(fid, cache) {
+  if (!fid) return '';
+  if (cache[fid] !== undefined) return cache[fid];
+  try { var b = DriveApp.getFileById(fid).getBlob(); cache[fid] = 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()); }
+  catch (e) { cache[fid] = ''; }
+  return cache[fid];
+}
+function _ncrHtml_(X, f, bil, oleh, cache) {
+  var a = X.a, t = X.t;
   var thn = (_pd_(a.tarikhMula) || new Date()).getFullYear();
   var noLap = 'NCR/' + _singkatan_(a.fasiliti) + '/' + thn + '/' + ('00' + bil).slice(-3);
-  var sv = String(f.perkhidmatan || '').toUpperCase(), fems = /FEMS/.test(sv), cls = /CLS/.test(sv);
+  var sv = String(f.perkhidmatan || '').toUpperCase(), kod = /FEMS/.test(sv) ? 'FEMS' : /CLS/.test(sv) ? 'CLS' : 'LAIN-LAIN';
   var masa = f.createdAt ? Utilities.formatDate(new Date(f.createdAt), 'Asia/Kuala_Lumpur', 'h:mm a') : '';
-  var tarikhMasa = _fdp_(a.tarikhMula) + (masa ? ', ' + masa : '');
-  var gb = X.gb[f.id] || [];
+  var gb = X.gb[f.id] || [], sb = gb.map(function (id) { return _uriImej_(id, cache); }).filter(String);
+  var td = function (span, isi, gaya, baris) { return '<td colspan="' + span + '"' + (baris ? ' rowspan="' + baris + '"' : '') + (gaya ? ' style="' + gaya + '"' : '') + '>' + isi + '</td>'; };
+  var tr = function (x) { return '<tr>' + x + '</tr>'; }, T = 'text-align:center;', M = T + 'vertical-align:middle;';
+  var YT = function (v) { return v === 'Ya' ? '<b>Ya</b> / <s>Tidak</s>' : v === 'Tidak' ? '<s>Ya</s> / <b>Tidak</b>' : 'Ya / Tidak'; };
+  var d = function (rows) { return '<table class="d">' + rows.map(function (r) { return '<tr><td width="30%">' + r[0] + '</td><td width="4%">:</td><td>' + (r[1] || '&nbsp;') + '</td></tr>'; }).join('') + '</table>'; };
+  var kosong = function (jaw, tm) { return d([['Tandatangan', '<br><br>'], ['Nama', ''], [jaw, ''], [tm, '']]); };
+  var gbr = function (L, tinggi) { return '<table class="g"><tr>' + L.map(function (u) { return '<td width="' + Math.floor(100 / L.length) + '%" style="' + T + 'border:0">' + '<img src="' + u + '" height="' + tinggi + '"></td>'; }).join('') + '</tr></table>'; };
+  var ttd = _uriImej_(oleh.ttdId, cache), cop = _uriImej_(oleh.copId, cache);
+  var imTtd = (ttd ? '<img src="' + ttd + '" height="45">' : '') + (cop ? ' <img src="' + cop + '" height="45">' : '');
 
-  var kep = _jadual_(b, [['SEKTOR OPERASI KLINIK\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nKEMENTERIAN KESIHATAN MALAYSIA', 'Versi : 3.0\nNo. Dokumen : PSK/9.1\nTarikh Kuatkuasa : September 2022']], { w: [340, 175] });
-  kep.getRow(0).getCell(0).editAsText().setBold(true).setFontSize(9.5);
-  kep.getRow(0).getCell(1).editAsText().setFontSize(8.5);
-  _p_(b, 'NON CONFORMANCE REPORT (NCR)', { b: true, sz: 13, al: AL.CENTER, after: 2 });
-  _p_(b, 'REPORT NO : ' + noLap, { b: true, sz: 10, al: AL.CENTER, after: 6 });
-
-  var butiran = f.penemuan + (f.implikasi ? '\n\nImplikasi: ' + f.implikasi : '') + (f.cadangan ? '\n\nTindakan dikehendaki: ' + f.cadangan : '');
-  var tb = _jadual_(b, [
-    [[['Projek : ', 'PERKHIDMATAN SOKONGAN KLINIK (PSK) KEMENTERIAN KESIHATAN MALAYSIA DI NEGERI PULAU PINANG']]],
-    [[['Kod Servis : ', _tanda_(fems) + ' FEMS     ' + _tanda_(cls) + ' CLS     ' + _tanda_(!fems && !cls) + ' LAIN-LAIN' + (!fems && !cls && f.perkhidmatan ? ' (' + f.perkhidmatan + ')' : '')]]],
-    [[['Rujukan (Dokumen Kontrak/Work Request/TRPI/POG/SOP) : ', t.kontrak || '']]],
-    [[['Klinik : ', a.fasiliti]]],
-    [[['Kontraktor : ', t.syarikat || '']]],
-    [[['Kawasan/Unit : ', f.lokasi || '-']]],
-    [[['Gambar : ', _tanda_(gb.length > 0) + ' Ya     ' + _tanda_(!gb.length) + ' Tidak']]],
-    [[['Butiran Ketidakpatuhan (Non Conformance Report, NCR):\n', butiran]]]
-  ], { w: [W] });
-  if (gb.length) {
-    var sel = tb.getRow(7).getCell(0), pg = sel.appendParagraph('');
-    pg.setAlignment(AL.CENTER).setSpacingAfter(4);
-    gb.slice(0, 2).forEach(function (fid, k) {
-      try {
-        if (k) pg.appendText('  ');
-        var im = pg.appendInlineImage(DriveApp.getFileById(fid).getBlob()), w = im.getWidth(), h = im.getHeight();
-        var z = Math.min((gb.length > 1 ? 235 : 330) / w, 150 / h, 1);
-        im.setWidth(Math.round(w * z)).setHeight(Math.round(h * z));
-      } catch (e) {}
-    });
-  }
-
-  _p_(b, 'Disediakan Oleh (JKN/PKD/YM/LO):', { b: true, sz: 9.5, after: 2 });
-  var tOleh = _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'],
-    ['', oleh.nama || f.auditor || '', oleh.jawatan || '', tarikhMasa]], { hdr: 1, w: [110, 150, 140, 115] });
-  [[0, oleh.ttdId, 98, 45], [2, oleh.copId, 128, 55]].forEach(function (x) {
-    if (!x[1]) return;
-    try {
-      var sel = tOleh.getRow(1).getCell(x[0]), pg = x[0] === 0 ? sel.getChild(0).asParagraph() : sel.insertParagraph(0, '');
-      pg.setAlignment(AL.CENTER).setSpacingAfter(2);
-      var im = pg.appendInlineImage(_blobTtd_(x[1])), z = Math.min(x[2] / im.getWidth(), x[3] / im.getHeight(), 1);
-      im.setWidth(Math.round(im.getWidth() * z)).setHeight(Math.round(im.getHeight() * z));
-    } catch (e) {}
+  var h = '<table class="k">';
+  h += tr([15, 7.3, 7.1, 12.6, 10.7, 3.6, 6.6, 4.7, 5.4, 7.7, 8, 11.3].map(function (w) { return '<td width="' + w + '%" style="border:0;padding:0;height:1px;font-size:1pt"></td>'; }).join(''));
+  h += tr(td(2, '<img src="' + JATA_ + '" width="95">', M, 2) + td(6, '<b>SEKTOR OPERASI KLINIK<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN<br>KEMENTERIAN KESIHATAN MALAYSIA</b>', M) + td(4, 'Versi : 3.0<br>No. Dokumen - PSK/9.1<br>Tarikh Kuatkuasa : September 2022', 'font-size:8pt;vertical-align:middle'));
+  h += tr(td(6, '<b>NON CONFORMANCE REPORT</b>', M) + td(4, '<b>REPORT NO: ' + _hx_(noLap) + '</b>', 'vertical-align:middle'));
+  var lbl = function (l, v) { return td(1, l, 'border-right:0') + td(3, ': ' + v, 'border-left:0'); };
+  h += tr(lbl('Projek', '<b>PERKHIDMATAN SOKONGAN KLINIK (PSK) KEMENTERIAN KESIHATAN MALAYSIA DI NEGERI PULAU PINANG</b>') + td(2, '<b>Kod Servis<br>(Sila tandakan \' / \')</b>', M) + td(6, '<b>Rujukan (Dokumen Kontrak)</b>', M));
+  [['Klinik', a.fasiliti, 'FEMS'], ['Kontraktor', t.syarikat || '', 'CLS'], ['Kawasan/Unit', f.lokasi || '-', 'LAIN-LAIN']].forEach(function (r) {
+    var ya = kod === r[2];
+    h += tr(lbl(r[0], _hx_(r[1])) + td(1, r[2]) + td(1, ya ? '<b>/</b>' : '&nbsp;', T) + td(6, ya ? _hx_(t.kontrak || '') + (r[2] === 'LAIN-LAIN' && f.perkhidmatan ? ' (' + _hx_(f.perkhidmatan) + ')' : '') : '&nbsp;'));
   });
-
-  _p_(b, 'Rekod Serahan Salinan:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['Penerima', 'Faks', 'Emel', 'Tangan'],
-    ['Kontraktor', '☐', '☐', '☐'], ['Pegawai Liaison (Klinik)', '☐', '☐', '☐'], ['Pejabat Kesihatan Daerah', '☐', '☐', '☐'], ['Jabatan Kesihatan Negeri', '☐', '☐', '☐']],
-    { hdr: 1, w: [235, 93, 93, 94], tengah: [1, 2, 3] });
-
-  _p_(b, 'Pengesahan Penerimaan Oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['Tandatangan', 'Nama', 'Cop & Jawatan', 'Tarikh & Masa'], ['\n\n', '', '', '']], { hdr: 1, w: [110, 150, 140, 115] });
-
-  _p_(b, 'Nota: *tanda / yang berkenaan. Borang ini digunakan oleh JKN/PKD/YM/LO. Kontraktor hendaklah mengambil tindakan pembetulan dalam tempoh yang ditetapkan; kegagalan berbuat demikian boleh menyebabkan potongan bayaran mengikut peruntukan kontrak.', { sz: 8, after: 6 });
-
-  _jadual_(b, [[[['Tempoh : ', X.tempoh + ' hari (Tempoh dari tarikh diperiksa)']], [['Tarikh NCR ditutup : ', _fdp_(X.sasaran) + ' (Tarikh yang dipersetujui)']]]], { w: [257, 258] });
-
-  _p_(b, 'Tindakan Pembetulan oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['\n\n\n\n']], { w: [W] });
-  _p_(b, 'Disediakan Oleh Kontraktor:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['Tandatangan', 'Nama', 'Jawatan', 'Tarikh'], ['\n\n', '', '', '']], { hdr: 1, w: [128, 129, 129, 129] });
-
-  _p_(b, 'Ulasan Tindakan Pembetulan oleh Klinik/PKD/JKN:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['\n\n\n']], { w: [W] });
-  _p_(b, 'Disahkan Oleh Klinik/PKD/JKN:', { b: true, sz: 9.5, after: 2 });
-  _jadual_(b, [['Tandatangan', 'Nama', 'Jawatan', 'Tarikh'], ['\n\n', '', '', '']], { hdr: 1, w: [128, 129, 129, 129] });
-
-  _jadual_(b, [['Status NCR (jika tidak ditutup dalam tempoh)', 'Ya / Tidak', 'Tarikh NCR ditutup (dipersetujui)', 'Tarikh Tutup NCR Sebenar', 'Penalti (RM)', 'T/tgn dan Cop Pengeluar NCR', 'T/tgn Terima dan Cop oleh Kontraktor'],
-    ['NCR Pertama ditutup', '', _fdp_(X.sasaran), '', '', '', ''], ['NCR Kedua ditutup', '', '', '', '', '', ''], ['NCR Ketiga ditutup', '', '', '', '', '', '']],
-    { hdr: 1, w: [95, 50, 75, 70, 55, 85, 85], tengah: [1, 2, 3, 4] });
-  return noLap;
+  h += tr(lbl('Gambar', YT(sb.length ? 'Ya' : 'Tidak')) + td(1, '&nbsp;') + td(1, '&nbsp;') + td(6, '&nbsp;'));
+  h += tr(td(12, '<b>Butiran Ketidakpatuhan (Non-Conformance Report, NCR):</b>'));
+  h += tr(td(12, _hx_(f.penemuan) + (sb.length ? gbr(sb.slice(0, 2), 125) + (sb.length > 2 ? '<i>Gambar lain dalam lampiran.</i>' : '') : '<br><br><br><br><br>')));
+  h += tr(td(4, '<b><s>Diperiksa</s> Disediakan Oleh (JKN/PKD/YM/LO)</b>' + d([['Tandatangan', imTtd || '<br><br>'], ['Nama', _hx_(oleh.nama || f.auditor || '')], ['Cop &amp; Jawatan', _hx_(oleh.jawatan || '')], ['Tarikh &amp; Masa', _fdp_(a.tarikhMula) + (masa ? ', ' + masa : '')]]), '', 6) + td(5, '<b>Rekod Serahan Salinan</b>', M, 2) + td(3, '<b>Serahan secara*:</b>', T));
+  h += tr(['Faks', 'Emel', 'Tangan'].map(function (x) { return td(1, x, T); }).join(''));
+  ['Kontraktor', 'Pegawai Liason (klinik)', 'Pejabat Kesihatan Daerah', 'Jabatan Kesihatan Negeri'].forEach(function (x) { h += tr(td(5, x) + td(1, '&nbsp;') + td(1, '&nbsp;') + td(1, '&nbsp;')); });
+  h += tr(td(4, '<b>Pengesahan Penerimaan Oleh Kontraktor:</b>' + kosong('Cop &amp; Jawatan', 'Tarikh &amp; Masa')) + td(8, '<b>Nota:</b><br>*tanda / yang berkenaan<br>-Borang ini digunakan oleh JKN/PKD/YM/LO<br>-Pihak kontraktor perlu melaksanakan tindakan pembetulan mengikut tempoh yang telah dipersetujui setelah NCR dikeluarkan. Tindakan Pembetulan hendaklah disahkan oleh JKN/PKD/YM/LO dan borang NCR yang telah ditutup hendaklah disimpan di klinik terlibat sebagai rujukan dan salinan ke JKN/PKD. Jika terdapat NCR yang tidak ditutup atau melebihi tempoh yang ditetapkan, pemotongan fi akan dikenakan mengikut di dalam perjanjian kontrak.', 'font-size:7.5pt'));
+  h += tr(td(6, '<b>Tempoh : ' + X.tempoh + ' hari</b><br><i>(Tempoh dari tarikh diperiksa)</i>', 'border-right:0') + td(6, '<b>Tarikh NCR ditutup : ' + _fdp_(X.sasaran) + '</b><br><i>(Tarikh yang dipersetujui)</i>', 'border-left:0'));
+  h += tr(td(6, '<b>Tindakan Pembetulan oleh Kontraktor:</b><br><br><br><br>') + td(6, '<b>Disediakan Oleh Kontraktor</b>' + kosong('Jawatan', 'Tarikh')));
+  h += tr(td(6, '<b>Ulasan Tindakan Pembetulan oleh Klinik/PKD/JKN:</b><br><br><br><br>') + td(6, '<b>Disahkan Oleh Klinik/PKD/JKN</b>' + kosong('Jawatan', 'Tarikh')));
+  h += tr(td(3, '<b>Status NCR</b><br><i>(jika tidak ditutup dalam tempoh yang ditetapkan)</i>') + td(1, 'Tarikh NCR ditutup : (Tarikh yang dipersetujui)', M) + td(1, 'Tarikh Tutup NCR Sebenar', M) + td(2, 'Penalti<br>(RM)', M) + td(3, 'T/tgn dan Cop Pengeluar NCR', M) + td(2, 'T/tgn Terima dan Cop oleh Kontraktor', M));
+  ['Pertama', 'Kedua', 'Ketiga'].forEach(function (x, i) { h += tr(td(3, 'NCR ' + x + ' ditutup : Ya / Tidak') + td(1, i ? '&nbsp;' : _fdp_(X.sasaran), M) + td(1, '&nbsp;') + td(2, '&nbsp;') + td(3, '&nbsp;') + td(2, '&nbsp;')); });
+  h += '</table>';
+  if (sb.length > 2) h += '<p class="b"><b>Lampiran gambar NCR, ' + _hx_(noLap) + '</b></p>' + '<p><b>Gambar semasa pemeriksaan</b></p>' + sb.slice(2).reduce(function (o, u, i, L) { return i % 2 ? o : o + gbr(L.slice(i, i + 2), 220); }, '');
+  return h;
+}
+// Tukar HTML kepada Google Docs melalui Drive API (import), dalam folder audit. Dokumen lama dibuang ke tong sampah.
+function _docDariHtml_(a, row, col, nama, html) {
+  var sh = _tab_(TAB.audit), lama = String(sh.getRange(row, col).getValue() || ''), sempadan = 'semak' + Date.now();
+  var meta = { name: nama, mimeType: 'application/vnd.google-apps.document', parents: [_folderAudit_(a.id, row).getId()] };
+  var badan = '--' + sempadan + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + sempadan + '\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n' + html + '\r\n--' + sempadan + '--';
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'post', contentType: 'multipart/related; boundary=' + sempadan, payload: Utilities.newBlob(badan).getBytes(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Gagal menukar borang kepada Google Docs: ' + r.getContentText().slice(0, 200));
+  var id = JSON.parse(r.getContentText()).id;
+  sh.getRange(row, col).setValue(id);
+  if (lama && lama !== id) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+  // A4 dan margin kecil supaya satu NCR muat satu halaman.
+  var doc = DocumentApp.openById(id), b = doc.getBody();
+  b.setPageWidth(595.3).setPageHeight(841.9).setMarginTop(26).setMarginBottom(26).setMarginLeft(28).setMarginRight(28);
+  doc.saveAndClose();
+  return id;
 }
 // Jana Borang PSK 9.1 bagi setiap NCR dalam audit (satu dokumen, satu borang setiap halaman).
 function janaBorangNcr(token, auditId) {
@@ -818,19 +805,18 @@ function janaBorangNcr(token, auditId) {
     var F = _penemuanAudit_(auditId), M = _model_(a, F, t);
     var ncr = M.all.filter(function (f) { return _isNcr_(f.kategori); });
     if (!ncr.length) return { ok: false, message: 'Tiada penemuan NCR dalam audit ini.' };
-    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), cache = {}, tet = _tetapan_(), blobs = {};
-    _blobTtd_ = function (id) { return blobs[id] || (blobs[id] = DriveApp.getFileById(id).getBlob()); };
-    var doc = _docBaru_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti);
-    var b = doc.getBody(); _gaya_(b); b.setMarginTop(30).setMarginBottom(30).setMarginLeft(40).setMarginRight(40);
-    ncr.forEach(function (f, i) {
+    var X = _konteksSlaid_(a, t, M, _gambarAudit_(auditId), 'ncr'), pengguna = {}, tet = _tetapan_(), imej = {};
+    var css = '<style>body{font-family:"Times New Roman",serif;font-size:8.5pt;color:#000}table.k{width:100%;border-collapse:collapse}table.k td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:8.5pt}table.d,table.g{width:100%;border-collapse:collapse}table.d td,table.g td{border:0;padding:1px 2px;font-size:8.5pt}.b{page-break-before:always}</style>';
+    var isi = ncr.map(function (f, i) {
       var em = f.emel || u.emel;
-      if (!cache[em]) { cache[em] = _findUser_(em) || { nama: f.auditor }; cache[em].ttdId = tet['tandatanganId:' + em] || ''; cache[em].copId = tet['copId:' + em] || ''; }
-      if (i > 0) b.appendPageBreak();
-      _ncrHalaman_(b, X, f, i + 1, cache[em]);
-    });
-    var p0 = b.getChild(0); if (p0.getType() === DocumentApp.ElementType.PARAGRAPH && !p0.asParagraph().getText() && b.getNumChildren() > 1) p0.removeFromParent();
-    doc.saveAndClose();
+      if (!pengguna[em]) { pengguna[em] = _findUser_(em) || { nama: f.auditor }; pengguna[em].ttdId = tet['tandatanganId:' + em] || ''; pengguna[em].copId = tet['copId:' + em] || ''; }
+      return (i ? '<p class="b" style="page-break-before:always"></p>' : '') + _ncrHtml_(X, f, i + 1, pengguna[em], imej);
+    }).join('');
+    var id = _docDariHtml_(a, row, 22, 'Borang PSK 9.1 NCR ' + a.fasiliti, '<!DOCTYPE html><html><head><meta charset="utf-8">' + css + '</head><body>' + isi + '</body></html>');
     _log_(u.emel, auditId, 'Jana Borang PSK 9.1', ncr.length + ' NCR');
-    return { ok: true, id: doc.getId(), url: doc.getUrl(), jumlah: ncr.length };
+    return { ok: true, id: id, url: 'https://docs.google.com/document/d/' + id + '/edit', jumlah: ncr.length };
   } catch (e) { return { ok: false, message: String(e.message || e) }; }
 }
+
+var JATA_ = 'data:image/jpeg;base64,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';
+
